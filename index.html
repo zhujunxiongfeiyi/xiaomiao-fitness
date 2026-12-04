@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小火苗 · 养一只会进化的火苗 v2.1</title>
+<style>
+:root{--bg:#12141A;--card:#1B1E27;--orange:#FF6B35;--yellow:#FFD84D;--red:#FF4757;--green:#2ED573;--blue:#4DABFF;--gold:#FFC83D;--text:#E8EAF0;--muted:#8A8FA3}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:'PingFang SC','Microsoft YaHei',sans-serif;min-height:100vh}
+.wrap{max-width:520px;margin:0 auto;padding:16px}
+.card{background:var(--card);border-radius:16px;padding:20px;margin-bottom:14px}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.btn{display:block;width:100%;padding:15px;border:none;border-radius:12px;font-size:17px;font-weight:800;cursor:pointer;transition:transform .1s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:linear-gradient(135deg,var(--orange),var(--red));color:#fff}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid #333}
+.btn-sm{display:inline-block;width:auto;padding:8px 16px;font-size:13px;border-radius:8px}
+.flame{font-size:64px;text-align:center;line-height:1;animation:breathe 2s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+.streak-label{text-align:center;color:var(--muted);font-size:14px;margin-bottom:10px}
+.stats{display:flex;justify-content:space-around;text-align:center;margin-top:12px}
+.stat-val{font-size:22px;font-weight:800;color:var(--orange)}
+.stat-lab{font-size:11px;color:var(--muted)}
+.metaphor{background:rgba(255,200,61,.12);border:1px dashed var(--gold);padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.6;margin-top:10px}
+.focus-box{background:rgba(46,213,115,.12);border-left:3px solid var(--green);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14px;line-height:1.6;margin-top:8px}
+.warn-box{background:rgba(255,71,87,.12);border-left:3px solid var(--red);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14px;line-height:1.6;margin-top:8px}
+.heat{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.heat-cell{aspect-ratio:1;border-radius:3px;background:#262A35}
+.heat-cell.hot{background:var(--orange)}
+.heat-cell.makeup{background:#8B6F3C}
+.heat-cell.today{outline:2px solid var(--gold)}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--gold);border-radius:12px;padding:12px 20px;font-size:14px;font-weight:700;z-index:99;display:none;max-width:90%;text-align:center}
+.banner{background:linear-gradient(90deg,rgba(255,107,53,.15),rgba(255,71,87,.15));border:1px solid rgba(255,107,53,.4);border-radius:12px;padding:10px 14px;font-size:13px;font-weight:700;color:var(--orange);text-align:center;margin-bottom:14px}
+.banner.gold{color:var(--gold);border-color:var(--gold);background:linear-gradient(90deg,rgba(255,200,61,.12),rgba(255,216,77,.12))}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:98;padding:20px}
+.modal.show{display:flex}
+.modal-box{background:var(--card);border-radius:16px;padding:24px;max-width:440px;width:100%;text-align:center;max-height:85vh;overflow-y:auto}
+.small{font-size:12px;color:var(--muted)}
+.milestone{font-size:20px;font-weight:900;color:var(--gold);margin:10px 0}
+.timer{font-size:70px;font-weight:900;text-align:center;color:var(--orange);margin:16px 0}
+.guide-step{text-align:center;padding:20px 0}
+.guide-step h2{font-size:24px;margin-bottom:12px}
+.guide-step p{color:var(--muted);font-size:14px;line-height:1.7;margin-bottom:16px}
+.input{width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#242838;color:var(--text);font-size:16px;margin-bottom:12px;text-align:center}
+.tier-tabs{display:flex;gap:8px;margin:10px 0}
+.tier-tab{flex:1;padding:10px;border-radius:10px;border:1px solid #333;background:#242838;color:var(--text);font-weight:700;cursor:pointer;font-size:13px}
+.tier-tab.active{background:linear-gradient(135deg,var(--orange),var(--red));border-color:transparent;color:#fff}
+.subscribe-card{border:2px solid var(--gold);position:relative}
+.plan-btn{flex:1;padding:12px;border-radius:10px;border:1px solid var(--gold);background:rgba(255,200,61,.1);color:var(--gold);font-weight:800;cursor:pointer;font-size:14px}
+.plan-btn.active{border-color:var(--orange);background:rgba(255,107,53,.2);color:var(--orange)}
+/* 火苗角色 */
+.pet-box{text-align:center;padding:8px 0}
+.pet-emoji{font-size:60px;display:inline-block;animation:breathe 2.2s ease-in-out infinite}
+.pet-name{font-weight:900;font-size:16px;color:var(--gold)}
+.pet-title{font-size:11px;color:var(--muted)}
+/* 图鉴 */
+.dex-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.dex-item{background:#242838;border-radius:8px;padding:8px;text-align:center;font-size:10px}
+.dex-item.lit{border:1px solid var(--gold);background:rgba(255,200,61,.1)}
+/* 宝箱动画 */
+.chest-shake{animation:shake .6s ease-in-out 3}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.glow{animation:glow 1.2s ease-in-out infinite}
+@keyframes glow{0%,100%{filter:drop-shadow(0 0 6px var(--gold))}50%{filter:drop-shadow(0 0 18px var(--gold))}}
+/* 周目标环 */
+.week-ring{display:flex;align-items:center;gap:14px;justify-content:center}
+.ring-num{font-size:34px;font-weight:900;color:var(--orange)}
+.opt-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.opt{flex:1;min-width:90px;padding:12px;border-radius:10px;border:1px solid #333;background:#242838;color:var(--text);cursor:pointer;font-size:14px;text-align:center}
+.opt.sel{border-color:var(--orange);background:rgba(255,107,53,.15);color:var(--orange);font-weight:700}
+.challenge-card{display:flex;align-items:center;gap:10px;background:rgba(77,171,255,.1);border:1px solid var(--blue);border-radius:12px;padding:12px}
+.challenge-card .txt{flex:1;font-size:13px;line-height:1.5}
+/* 完成贴纸标签 */
+.stamp{display:inline-block;background:linear-gradient(135deg,#FFC83D,#FF6B35);color:#fff;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:900;box-shadow:0 3px 8px rgba(0,0,0,.3);animation:stampIn .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes stampIn{0%{transform:scale(0) rotate(-20deg);opacity:0}60%{transform:scale(1.3) rotate(5deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+.ex-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:#242838;margin-bottom:8px;transition:background .3s}
+.ex-item.done{background:linear-gradient(135deg,rgba(255,200,61,.18),rgba(255,107,53,.18));border:1px solid var(--gold)}
+/* 盖章大动画 */
+.stamp-big{font-size:52px;text-align:center;animation:stampBig .7s cubic-bezier(.34,1.56,.64,1)}
+@keyframes stampBig{0%{transform:scale(0) rotate(-30deg)}55%{transform:scale(1.4) rotate(8deg)}75%{transform:scale(.9)}100%{transform:scale(1) rotate(0)}}
+.sparkle{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--gold);animation:spark .8s ease-out forwards}
+@keyframes spark{0%{transform:scale(0);opacity:1}100%{transform:scale(1.6);opacity:0}}
+.ex-wrap{position:relative}
+/* 动作演示火柴人 */
+.demo-area{background:#1B1E27;border-radius:12px;padding:14px;margin:10px 0;text-align:center;border:1px solid #333}
+.demo-stick{width:110px;height:130px}
+.demo-name{font-size:15px;font-weight:900;margin-top:6px}
+.demo-hint{font-size:11px;color:var(--muted);margin-top:2px}
+/* 火柴人动画：蹲/推/拉/核心 */
+.stick-squat .body{animation:squat 1.6s ease-in-out infinite}
+.stick-push .body{animation:push 1.6s ease-in-out infinite}
+.stick-pull .body{animation:pull 1.8s ease-in-out infinite}
+.stick-core .body{animation:core 2s ease-in-out infinite}
+.stick-lift .body{animation:lift 1.8s ease-in-out infinite}
+@keyframes squat{0%,100%{transform:translateY(0)}50%{transform:translateY(22px) scaleY(.8)}}
+@keyframes push{0%,100%{transform:translateY(0)}50%{transform:translateY(18px) scaleY(.85)}}
+@keyframes pull{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px) scaleY(1.05)}}
+@keyframes core{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes lift{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+/* 重点步骤 */
+.steps{margin:8px 0;text-align:left}
+.step-item{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed #333;font-size:13px;line-height:1.6}
+.step-item:last-child{border-bottom:none}
+.step-num{background:var(--orange);color:#fff;border-radius:50%;width:20px;height:20px;min-width:20px;text-align:center;font-size:11px;font-weight:900;line-height:20px;margin-top:1px}
+.step-key{color:var(--gold);font-weight:800}
+.demo-arrows{font-size:20px;animation:arrowBounce 1.2s ease-in-out infinite;margin-top:6px}
+@keyframes arrowBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="modal-box" id="modalBox"></div></div>
+<script src="actions.js"></script>
+<script>
+const KEY="fitgame_v3";
+const today=()=>new Date().toISOString().slice(0,10);
+const dstr=d=>d.toISOString().slice(0,10);
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const MILESTONES=[3,7,14,21,30,50,100];
+const EVO=[
+{d:0,n:"火苗",e:"🔥",t:"小小一团，等你点亮"},
+{d:7,n:"火花",e:"😊🔥",t:"长出眼睛和笑脸"},
+{d:21,n:"火焰",e:"🦸🔥",t:"更旺盛，带上小披风"},
+{d:50,n:"烈焰",e:"👑🔥",t:"金红色，戴上皇冠"},
+{d:100,n:"神焰",e:"🌟🔥",t:"圣光环绕，传奇火苗"}
+];
+const BADGES=[
+{id:"first_step",n:"初出茅庐",e:"🌱",c:"第1次打卡"},
+{id:"streak_3",n:"三日成习",e:"🔥",c:"连续3天"},
+{id:"streak_7",n:"七日之约",e:"⚡",c:"连续7天"},
+{id:"streak_21",n:"三周小成",e:"🌗",c:"连续21天"},
+{id:"streak_50",n:"烈焰传人",e:"🔥🔥",c:"连续50天"},
+{id:"streak_100",n:"百日英雄",e:"🛡️",c:"连续100天"},
+{id:"all_actions",n:"全能战士",e:"🏆",c:"练过全部动作"},
+{id:"collector",n:"图鉴收藏家",e:"📖",c:"点亮30+动作图鉴"},
+{id:"early_bird",n:"早起鸟",e:"🌅",c:"07:00前打卡"},
+{id:"full_3",n:"日日全勤",e:"✅",c:"连续3天100%完成"},
+{id:"comeback",n:"死灰复燃",e:"🦋",c:"用火种券复活"},
+{id:"weekly_win",n:"周目标达人",e:"📅",c:"完成一次周目标"},
+{id:"evo_4",n:"神焰之主",e:"🌟",c:"进化到神焰"}
+];
+const SKINS=[
+{id:"red_eye",n:"红焰眼",e:"👀",slot:"表情"},
+{id:"crown",n:"小皇冠",e:"👑",slot:"头饰"},
+{id:"cape",n:"火焰披风",e:"🧥",slot:"披风"},
+{id:"halo",n:"圣光环",e:"💫",slot:"光环"},
+{id:"stone",n:"烈焰底座",e:"🔥",slot:"底座"},
+{id:"star_hat",n:"星星帽",e:"⭐",slot:"头饰"},
+{id:"sunglass",n:"酷墨镜",e:"🕶️",slot:"表情"},
+{id:"rainbow",n:"彩虹光环",e:"🌈",slot:"光环"}
+];
+const CHALLENGES=[
+{id:"extra_set",t:"今天多做 1 组",d:"完成当天计划后额外多完成1个动作"},
+{id:"before_20",t:"20:00 前打卡",d:"今晚 8 点前完成打卡"},
+{id:"full_day",t:"完成 100% 训练",d:"完整完成当天全部动作"},
+{id:"sit_less",t:"久坐救星",d:"每完成1个动作休息30秒再继续"},
+{id:"smile",t:"微笑打卡",d:"打卡时保持微笑（心情值+1）"}
+];
+const FRIENDS=[{n:"阿伟",s:9},{n:"小鹿",s:7},{n:"大飞",s:12},{n:"桃子",s:5},{n:"Jason",s:3},{n:"Momo",s:8},{n:"老王",s:11},{n:"糖糖",s:4}];
+const PLANS=[
+{id:"free",n:"免费版",price:0,desc:"基础打卡+初级内容"},
+{id:"pro",n:"Pro",price:"¥9/首月",desc:"中级内容+基础定制+稀有皮肤"},
+{id:"ult",n:"Ultimate",price:"¥25/月",desc:"全内容+完整定制+传说皮肤"}
+];
+/* ============ 状态 ============ */
+function load(){
+  let s={};
+  try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+  s.checkins=s.checkins||{};s.badges=s.badges||[];s.xp=s.xp||0;
+  s.longestStreak=s.longestStreak||0;s.currentStreak=s.currentStreak||0;
+  s.coins=s.coins||0;s.fireSeeds=s.fireSeeds||2;s.totalRealDays=s.totalRealDays||0;
+  s.profile=s.profile||null;s.plan=s.plan||"free";s.planExpire=s.planExpire||0;
+  s.actionHistory=s.actionHistory||{};
+  s.inventory=s.inventory||{skins:[],frags:0,rareFrags:0};
+  s.weekly=s.weekly||{week:"",count:0,claimed:false};
+  s.challenge=s.challenge||{date:"",id:null,done:false};
+  s.guided=!!s.guided;s.level=s.profile?s.profile.level:1;
+  return s;
+}
+function save(s){localStorage.setItem(KEY,JSON.stringify(s))}
+/* ============ UI ============ */
+const app=document.getElementById("app"),toast=document.getElementById("toast"),modal=document.getElementById("modal"),modalBox=document.getElementById("modalBox");
+function showToast(t,d=2500){toast.textContent=t;toast.style.display='block';setTimeout(()=>toast.style.display='none',d)}
+function showModal(h){modalBox.innerHTML=h;modal.classList.add('show')}
+function closeModal(){modal.classList.remove('show')}
+modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});
+function level(s){return Math.floor(s.xp/50)+1}
+function isPaid(s){return (s.plan==='pro'||s.plan==='ult')&&s.planExpire>Date.now()}
+function evoOf(s){let e=EVO[0];EVO.forEach(x=>{if(s.totalRealDays>=x.d)e=x});return e}
+function streakOf(s){let n=0,d=new Date();if(!s.checkins[today()])d=addDays(d,-1);while(s.checkins[dstr(d)]){n++;d=addDays(d,-1)}return n}
+function findMiss(s){for(let i=1;i<=7;i++){const d=addDays(new Date(),-i);if(!s.checkins[dstr(d)])return dstr(d)}return null}
+function weekKey(){const d=new Date();const day=d.getDay();const monday=addDays(d,day===0?-6:1-day);return dstr(monday)}
+function catOf(a){
+  const name=a.name,mus=a.muscles;
+  if(name.includes('俯卧撑')||name.includes('卧推'))return '胸';
+  if(name.includes('划船')||name.includes('引体')||name.includes('面拉'))return '背';
+  if(name.includes('深蹲')||name.includes('弓步')||name.includes('硬拉')||name.includes('臀桥')||name.includes('臀推')||name.includes('踏步')||name.includes('提踵')||name.includes('静蹲')||name.includes('坐姿起立')||name.includes('跳箱'))return '腿';
+  if(name.includes('推举')||name.includes('侧平举')||name.includes('天使'))return '肩';
+  if(name.includes('臂屈伸'))return '臂';
+  if(name.includes('平板')||name.includes('死虫')||name.includes('鸟狗')||name.includes('转体')||name.includes('举腿')||name.includes('蚌式')||name.includes('登山者')||name.includes('猫牛'))return '核心';
+  if(mus.includes('胸大肌'))return '胸';
+  if(mus.includes('背阔')||mus.includes('菱形肌'))return '背';
+  if(mus.includes('肱三头')||mus.includes('肱二头'))return '臂';
+  if(mus.includes('三角肌'))return '肩';
+  if(mus.includes('股四头')||mus.includes('臀大肌')||mus.includes('腘绳'))return '腿';
+  return '核心';
+}
+/* 每日训练计划：初级=混合基础；进阶/终极=分化训练（大肌群日+小肌群加练） */
+function todayPlan(s){
+  const pool=ACTIONS.filter(a=>a.level<=s.level);
+  // 固定日期种子：同一天计划不变（不随打卡进度变化）
+  const start=Date.UTC(2026,10,1);
+  const now=new Date();
+  const seed=Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-start)/86400000);
+  // 初级：混合模式（推/腿/核心各1）
+  if(s.level===1){
+    const by={};
+    pool.forEach(a=>{(by[catOf(a)]=by[catOf(a)]||[]).push(a)});
+    const order=['胸','腿','核心'];
+    const plan=[];
+    order.forEach((c,i)=>{const l=by[c]||[];if(l.length)plan.push(l[(seed+i*3)%l.length])});
+    return plan.slice(0,3);
+  }
+  // 进阶/终极：分化训练
+  const splitDays = s.level===2 ? ['胸','背','腿'] : ['胸','背','腿','肩臂'];
+  const today = splitDays[seed % splitDays.length];
+  // 主练肌群动作
+  const mainCat = today==='肩臂' ? ['肩','臂'] : [today];
+  const mainActs = pool.filter(a=>mainCat.includes(catOf(a)));
+  // 大肌群主练 3-4 个（复合→孤立，按种子轮转不同组合）
+  const mainCount = s.level===2 ? 3 : 4;
+  const plan=[];
+  for(let i=0;i<mainCount;i++){
+    if(!mainActs.length)break;
+    const idx=(seed*7+i*5)%mainActs.length;
+    const a=mainActs[idx];
+    if(!plan.some(p=>p.id===a.id))plan.push(a);
+  }
+  // 小肌群加练 1 个（手臂/肩/核心/小腿，避免与主练重复）
+  const smallPool=pool.filter(a=>['臂','肩','核心'].includes(catOf(a))&&!plan.some(p=>p.id===a.id));
+  if(smallPool.length&&plan.length<5){
+    const idx=(seed*3)%smallPool.length;
+    plan.push(smallPool[idx]);
+  }
+  return plan.slice(0, s.level===2?4:5);
+}
+function dailyChallenge(s){
+  if(s.challenge.date!==today()){s.challenge={date:today(),id:CHALLENGES[new Date().getDate()%CHALLENGES.length].id,done:false};save(s)}
+  return CHALLENGES.find(c=>c.id===s.challenge.id)||CHALLENGES[0];
+}
+function luckyNum(){return (new Date().getDate()%9)+1}
+/* ============ 渲染 ============ */
+function render(){
+  const s=load();const t=today();const checked=!!s.checkins[t];
+  const streak=streakOf(s);const lv=level(s);const evo=evoOf(s);
+  const wk=weekKey();if(s.weekly.week!==wk){s.weekly={week:wk,count:0,claimed:false};save(s)}
+  const miss=findMiss(s);let html='';
+  if(!s.guided){html=guide(s)}
+  else{
+    /* 顶部：宠物+货币 */
+    const ch=dailyChallenge(s);
+    html+=`<div class="card pet-box">
+      <div class="pet-emoji ${evo.d>=21?'glow':''}">${evo.e}</div>
+      <div class="pet-name">${evo.n}</div>
+      <div class="pet-title">${evo.t} · ${s.profile?s.profile.nickname:'小火苗'} · 等级${lv}</div>
+      <div class="stats">
+        <div><div class="stat-val">${s.coins}</div><div class="stat-lab">🔥 小火星</div></div>
+        <div><div class="stat-val">${streak}</div><div class="stat-lab">天连击</div></div>
+        <div><div class="stat-val">${s.fireSeeds}</div><div class="stat-lab">火种券</div></div>
+        <div><div class="stat-val">${s.totalRealDays}</div><div class="stat-lab">累计天数</div></div>
+      </div>
+      <div class="streak-label">历史最高 ${s.longestStreak} · 下次进化：${nextEvo(s)}</div>
+    </div>`;
+    /* 每日挑战 */
+    if(!ch.done){
+      html+=`<div class="challenge-card"><div class="txt">🎯 <b>今日挑战：${ch.t}</b><br><span class="small">${ch.d} · 完成得 XP×1.5 + 双倍掉落</span></div><span class="small">未完成无惩罚</span></div>`;
+    }
+    /* 周目标 */
+    if(!s.weekly.claimed&&s.weekly.count<4){
+      html+=`<div class="banner gold">📅 本周目标：${s.weekly.count}/4 次打卡 · 达成送本周限定皮肤</div>`;
+    }
+    if(miss&&!checked)html+=`<div class="banner" style="color:var(--gold);border-color:var(--gold)">😢 昨天火苗快熄灭了，用火种券重生</div>`;
+    /* 今日训练计划卡片（分化训练） */
+    const plan=todayPlan(s);
+    const mainCat=catOf(plan[0]);
+    const dayLabel = s.level===1?'基础混合日':(mainCat==='肩'||mainCat==='臂'?'肩臂日':`${mainCat}日`);
+    window._doneIds=window._doneIds||[];
+    const doneIds = checked ? (s.checkins[t].actionIds||[]) : window._doneIds;
+    html+=`<div class="card">
+      <div class="sub">${s.level===1?'今日基础训练':'今日分化训练'} · ${dayLabel} · ${plan.length} 个动作${s.level===1?'':' · 大肌群主练+小肌群加练'} · 完成1个即打卡</div>
+      <div style="margin:10px 0">
+        ${plan.map((a,i)=>{
+          const isDone=doneIds.includes(a.id);
+          return `<div class="ex-item ${isDone?'done':''}">
+            <div style="font-size:28px">${a.emoji}</div>
+            <div style="flex:1">
+              <div style="font-weight:800;font-size:15px">${i+1}. ${a.name}</div>
+              <div class="small">${a.muscles} · ${a.sets_reps}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="small">${s.level===1?catOf(a):(catOf(a)===mainCat||(mainCat==='肩臂'&&['肩','臂'].includes(catOf(a)))?'主练':'加练')}</div>
+              ${isDone?`<div class="stamp" style="margin-top:4px">✅ 完成</div>`:''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="metaphor">💡 ${plan[0].metaphor}</div>
+      ${checked?`<div class="sub" style="text-align:center;margin-top:12px">✅ 今天已完成 · 明天继续喂火苗</div>`:
+        `<button class="btn btn-primary" style="margin-top:14px" onclick="startCheckin()">开始训练 · ${plan.length} 个动作</button>`}
+    </div>`;
+    /* 图鉴入口 */
+    html+=`<div class="card">
+      <div class="sub" style="margin-bottom:8px">📖 图鉴 · ${dexLitCount(s)}/60 动作点亮 · ${s.coins}🔥</div>
+      <div class="dex-grid">${dexPreview(s)}</div>
+      <button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="showDex()">查看全部图鉴</button>
+    </div>`;
+    /* 问答 */
+    html+=`<div class="card">
+      <div class="sub" style="margin-bottom:8px">🤖 知识问答</div>
+      <input class="input" id="qaInput" placeholder="如：如何练胸大肌 / 深蹲膝盖疼 / 减脂怎么吃" onkeydown="if(event.key==='Enter')askQA()">
+      <button class="btn btn-primary btn-sm" onclick="askQA()">提问</button>
+      <div id="qaAns"></div>
+    </div>`;
+    /* 等级自由切换 */
+    html+=`<div class="card">
+      <div class="sub" style="margin-bottom:6px">🎯 训练等级（按水平自由选）</div>
+      <div class="tier-tabs">
+        <div class="tier-tab ${s.level===1?'active':''}" onclick="setTier(1)">🔰 初级</div>
+        <div class="tier-tab ${s.level===2?'active':''}" onclick="setTier(2)">🔥 进阶</div>
+        <div class="tier-tab ${s.level===3?'active':''}" onclick="setTier(3)">💎 终极</div>
+      </div>
+    </div>`;
+    /* 订阅 */
+    html+=`<div class="card subscribe-card">
+      <div class="sub" style="margin-bottom:8px">💎 会员（解锁全内容+传说皮肤）</div>
+      <div style="display:flex;gap:8px">
+        ${PLANS.map(p=>`<div class="plan-btn ${s.plan===p.id?'active':''}" onclick="setPlan('${p.id}')">${p.n}<br><span class="small">${p.price}</span></div>`).join('')}
+      </div>
+    </div>`;
+    /* 日历+徽章 */
+    html+=`<div class="card"><div class="sub" style="margin-bottom:8px">打卡日历</div>${heatmap(s)}</div>`;
+    html+=`<div class="card"><div class="sub" style="margin-bottom:10px">徽章墙</div>
+      <div class="badges" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${BADGES.map(b=>{const got=s.badges.includes(b.id);return `<div class="badge ${got?'got':''}" style="${got?'background:linear-gradient(135deg,rgba(255,200,61,.25),rgba(255,107,53,.25));border:1px solid var(--gold)':''};border-radius:10px;padding:10px;text-align:center;background:#242838"><div style="font-size:24px">${got?b.e:'🔒'}</div><div style="font-size:11px;font-weight:700;margin-top:4px">${b.n}</div><div style="font-size:9px;color:var(--muted)">${b.c}</div></div>`}).join('')}</div>
+    </div>`;
+  }
+  app.innerHTML=html;
+}
+function nextEvo(s){const next=EVO.find(e=>e.d>s.totalRealDays);return next?`${next.n}(${next.d}天)`: '已满级'}
+function dexLitCount(s){return Object.keys(s.actionHistory).length}
+function dexPreview(s){
+  const lit=s.actionHistory||{};
+  return ACTIONS.slice(0,8).map(a=>`<div class="dex-item ${lit[a.id]?'lit':''}">${a.emoji}<br>${lit[a.id]?'✓':'·'}</div>`).join('');
+}
+function showDex(){
+  const s=load();const lit=s.actionHistory||{};
+  let html=`<div class="sub" style="margin-bottom:10px">动作图鉴 ${dexLitCount(s)}/60 · 练过即点亮</div><div class="dex-grid">`;
+  ACTIONS.forEach(a=>{html+=`<div class="dex-item ${lit[a.id]?'lit':''}" title="${a.name}">${a.emoji}<br>${a.name.slice(0,6)}</div>`});
+  html+=`</div><button class="btn btn-primary" style="margin-top:14px" onclick="closeModal()">收下</button>`;
+  showModal(html);
+}
+function heatmap(s){
+  const start=addDays(new Date(),-104);let cells='';
+  for(let i=0;i<105;i++){const d=addDays(start,i),ds=dstr(d),c=s.checkins[ds];
+    cells+=`<div class="heat-cell ${c?(c.source==='makeup'?'makeup':'hot'):(ds>today()?'future':'')} ${ds===today()?'today':''}" title="${ds}"></div>`}
+  return `<div class="heat">${cells}</div>`;
+}
+/* ============ 引导 ============ */
+function guide(s){
+  return `<div class="card guide-step">
+    <div style="font-size:48px">🔥</div>
+    <h2>小火苗 v2.1</h2>
+    <p>养一只会进化的火苗：每天喂它几个动作<br>打卡越多，火苗越强 · 开宝箱 · 收集图鉴</p>
+    <input class="input" id="nick" placeholder="怎么称呼你？" value="小火苗">
+    <button class="btn btn-primary" onclick="startSurvey()">开始</button>
+  </div>`;
+}
+let surveyStep=0,survey={};
+function startSurvey(){surveyStep=0;survey={};showSurveyStep()}
+const SURVEY=[
+{q:"你的首要目标？",k:"goal",opts:["减脂塑形","增肌","健康·体能","舒缓·睡眠"]},
+{q:"运动水平？",k:"exp",opts:["新手","初级","中级","高级"]},
+{q:"每周可运动时间？",k:"time",opts:["≤1小时","1-3小时","3-5小时","≥5小时"]},
+{q:"器械？",k:"equip",opts:["徒手","哑铃/弹力带","健身房","瑜伽垫"]},
+{q:"饮食？",k:"diet",opts:["普通","素食","蛋奶素","清真"]}
+];
+function showSurveyStep(){
+  if(surveyStep>=SURVEY.length){saveSurvey();return}
+  const item=SURVEY[surveyStep];
+  showModal(`<div class="guide-step">
+    <div class="sub">第 ${surveyStep+1}/${SURVEY.length} 题</div><h2>${item.q}</h2>
+    <div class="opt-row">${item.opts.map(o=>`<div class="opt ${survey[item.k]===o?'sel':''}" onclick="pick('${item.k}','${o}')">${o}</div>`).join('')}</div>
+    <button class="btn btn-primary" style="margin-top:12px" onclick="nextSurvey()">下一步</button>
+    <button class="btn btn-ghost" style="margin-top:8px" onclick="skipSurvey()">跳过</button>
+  </div>`);
+}
+function pick(k,v){survey[k]=v;document.querySelectorAll('.opt').forEach(el=>el.classList.toggle('sel',survey[k]===el.textContent))}
+function nextSurvey(){if(!survey[SURVEY[surveyStep].k]){showToast('先选一个');return}surveyStep++;showSurveyStep()}
+function skipSurvey(){surveyStep++;showSurveyStep()}
+function saveSurvey(){
+  const s=load();const nick=document.getElementById('nick').value.trim()||'小火苗';
+  const expLevel={新手:1,初级:1,中级:2,高级:3};
+  s.profile={nickname:nick,goal:survey.goal||'健康·体能',level:expLevel[survey.exp]||1,time:survey.time||'1-3小时',equip:survey.equip||'徒手',diet:survey.diet||'普通'};
+  s.level=s.profile.level;s.guided=true;save(s);
+  closeModal();render();
+  showToast(`欢迎 ${nick}！小火苗等你去点亮它 🔥`);
+}
+/* ============ 训练打卡 ============ */
+let wIndex=0,wTimer=null;
+/* 火柴人演示 + 重点步骤解释 */
+function demoAnim(act){
+  const cat=catOf(act);
+  const animCls = cat==='腿'||act.name.includes('深蹲')||act.name.includes('蹲')?'stick-squat':
+    cat==='胸'||act.name.includes('推')?'stick-push':
+    cat==='背'||act.name.includes('拉')||act.name.includes('引体')?'stick-pull':
+    cat==='核心'||act.name.includes('平板')||act.name.includes('死虫')?'stick-core':'stick-lift';
+  const arrow = cat==='腿'||act.name.includes('蹲')?'⬇️⬆️':cat==='胸'||act.name.includes('推')?'⬇️⬆️':
+    cat==='背'||act.name.includes('拉')?'⬆️⬅️':'⬆️⬇️';
+  return `<div class="demo-area">
+    <svg class="demo-stick ${animCls}" viewBox="0 0 110 130">
+      <g class="body">
+        <circle cx="55" cy="22" r="11" fill="#FF6B35"/>
+        <line x1="55" y1="33" x2="55" y2="85" stroke="#E8EAF0" stroke-width="5" stroke-linecap="round"/>
+        <line x1="55" y1="48" x2="34" y2="62" stroke="#E8EAF0" stroke-width="5" stroke-linecap="round"/>
+        <line x1="55" y1="48" x2="76" y2="62" stroke="#E8EAF0" stroke-width="5" stroke-linecap="round"/>
+        <line x1="55" y1="85" x2="38" y2="112" stroke="#E8EAF0" stroke-width="5" stroke-linecap="round"/>
+        <line x1="55" y1="85" x2="72" y2="112" stroke="#E8EAF0" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="55" cy="16" r="2.5" fill="#12141A"/>
+      </g>
+    </svg>
+    <div class="demo-name">${act.emoji} ${act.name}</div>
+    <div class="demo-hint">${act.metaphor}</div>
+    <div class="demo-arrows">${arrow} 按节奏做</div>
+  </div>
+  <div class="steps">
+    ${stepList(act)}
+  </div>`;
+}
+function stepList(act){
+  const cues=act.cues;
+  const parts=cues.split(/[。；，,]/).map(p=>p.trim()).filter(p=>p.length>1).slice(0,6);
+  if(parts.length<2){
+    return `<div class="step-item"><span class="step-num">①</span><span>${cues}</span></div>`;
+  }
+  return parts.map((p,i)=>{
+    /* 重点：含数字/角度/方向/对齐关键词 */
+    const hasKey=/[0-9０-９]|°|肘|膝|肩胛|直线|平行|呼吸|脚跟|脚尖|中立|垂直|缓慢|夹|沉/.test(p);
+    return `<div class="step-item"><span class="step-num">${i+1}</span><span>${hasKey?`<span class="step-key">⭐</span>`:''} ${p}</span></div>`;
+  }).join('');
+}
+function startCheckin(){
+  const s=load();if(s.checkins[today()]){showToast('今天已完成');return}
+  wIndex=0;showWorkoutStep(s);
+}
+function showWorkoutStep(s){
+  const plan=todayPlan(s);
+  if(wIndex>=plan.length){finishCheckin(true);return}
+  const act=plan[wIndex];
+  modal.classList.add('show');let remain=40;
+  modalBox.innerHTML=`<div class="sub">动作 ${wIndex+1}/${plan.length} · 完成${wIndex+1}个即可打卡</div>
+    ${demoAnim(act)}
+    <div class="focus-box" style="text-align:left">🔥 发力感受：${act.focus}</div>
+    <div class="warn-box" style="text-align:left">⚠️ 代偿警示：${act.wrong_feel}</div>
+    <div class="timer" id="tm">40</div>
+    <button class="btn btn-primary" onclick="nextWorkoutStep()">完成本动作</button>
+    <button class="btn btn-ghost" style="margin-top:8px" onclick="finishCheckin(false)">先到此为止（也算打卡）</button>`;
+  if(wTimer)clearInterval(wTimer);
+  wTimer=setInterval(()=>{remain--;const el=document.getElementById('tm');if(el)el.textContent=remain;if(remain<=0){clearInterval(wTimer);nextWorkoutStep()}},1000);
+}
+function nextWorkoutStep(){
+  if(wTimer)clearInterval(wTimer);
+  const s=load();const plan=todayPlan(s);const act=plan[wIndex];
+  s.actionHistory[act.id]=(s.actionHistory[act.id]||0)+1;save(s);
+  window._doneIds=window._doneIds||[];
+  if(!window._doneIds.includes(act.id))window._doneIds.push(act.id);
+  /* 盖章动画：短暂显示"完成"贴纸再进入下一个 */
+  const nextAct=plan[wIndex+1];
+  if(nextAct){
+    modalBox.innerHTML=`<div class="ex-wrap" style="padding:30px 0">
+      <div class="stamp-big">🏷️✅</div>
+      <div style="font-size:20px;font-weight:900;color:var(--gold);margin-top:8px">${act.emoji} ${act.name} 完成！</div>
+      <div class="sub" style="margin-top:6px">已贴标签 · 即将进入下一个动作</div>
+    </div>`;
+    sparkles();
+    setTimeout(()=>{wIndex++;showWorkoutStep(s)},900);
+  }else{
+    finishCheckin(true);
+  }
+}
+function sparkles(){
+  const box=document.querySelector('.ex-wrap');if(!box)return;
+  for(let i=0;i<8;i++){
+    const sp=document.createElement('div');sp.className='sparkle';
+    sp.style.left=(10+Math.random()*80)+'%';sp.style.top=(20+Math.random()*60)+'%';
+    box.appendChild(sp);setTimeout(()=>sp.remove(),900);
+  }
+}
+function finishCheckin(complete){
+  if(wTimer)clearInterval(wTimer);
+  const s=load();const t=today();if(s.checkins[t])return;
+  const plan=todayPlan(s);
+  const doneCount=complete?plan.length:wIndex;
+  if(doneCount<1)doneCount=1;
+  const pct=doneCount/plan.length;
+  const pre=streakOf(s);const h=new Date().getHours();
+  s.checkins[t]={source:'real',actionIds:plan.slice(0,doneCount).map(a=>a.id),completedAt:Date.now(),pct:pct};
+  s.totalRealDays=(s.totalRealDays||0)+1;s.currentStreak=pre+1;
+  s.longestStreak=Math.max(s.longestStreak,s.currentStreak);
+  /* 完成度奖励 */
+  let xpGain=10,rare=false;
+  if(pct>=1){xpGain=30;rare=true}
+  else if(pct>=0.5){xpGain=18}
+  s.xp+=xpGain;
+  /* 周目标 */
+  s.weekly.count++;if(s.weekly.count>=4&&!s.weekly.claimed){s.weekly.claimed=true;s.coins+=30;s.inventory.skins.push('star_hat');s.badges.push('weekly_win');if(!s.badges.includes('weekly_win')){}}
+  /* 每日挑战 */
+  const ch=dailyChallenge(s);
+  if(!ch.done&&ch.id==='full_day'&&pct>=1){ch.done=true;s.xp+=Math.floor(xpGain*0.5);s.coins+=10}
+  /* 火种券每月+1 */
+  const ym=`${new Date().getFullYear()}-${new Date().getMonth()}`;
+  if(s.seedMonth!==ym){s.seedMonth=ym;s.fireSeeds=Math.min(3,s.fireSeeds+1)}
+  /* 徽章 */
+  const nb=[];
+  if(!s.badges.includes('first_step')){s.badges.push('first_step');nb.push('first_step')}
+  if(h<7&&!s.badges.includes('early_bird')){s.badges.push('early_bird');nb.push('early_bird')}
+  MILESTONES.forEach(m=>{if(s.currentStreak>=m&&!s.badges.includes('streak_'+m)){s.badges.push('streak_'+m);nb.push('streak_'+m)}});
+  if(s.currentStreak>=100&&!s.badges.includes('evo_4')){s.badges.push('evo_4');nb.push('evo_4')}
+  if(Object.keys(s.actionHistory).length>=ACTIONS.length&&!s.badges.includes('all_actions')){s.badges.push('all_actions');nb.push('all_actions')}
+  if(Object.keys(s.actionHistory).length>=30&&!s.badges.includes('collector')){s.badges.push('collector');nb.push('collector')}
+  if(MILESTONES.includes(s.currentStreak))s.xp+=20;
+  /* 进化检查 */
+  const evoBefore=evoOf(s),evoAfter=evoOf(Object.assign({},s,{totalRealDays:s.totalRealDays}));
+  save(s);
+  /* 宝箱 */
+  const loot=openChest(rare,s);
+  const full=plan.map(a=>a.id);
+  const missLoot=plan.slice(doneCount,plan.length).length;
+  modalBox.innerHTML=`<div style="font-size:40px">🎉</div>
+    <div class="milestone">${pct>=1?'完整训练！':'打卡成功！'} 连续 ${s.currentStreak} 天</div>
+    <div class="small">完成 ${doneCount}/${plan.length} 个动作 · +${xpGain} XP${nb.length?`<br>🏅 ${nb.map(id=>BADGES.find(b=>b.id===id).n).join('、')}`:''}</div>
+    <div class="chest-shake glow" style="font-size:44px;margin:10px 0">🎁</div>
+    <div style="font-weight:800;color:var(--gold)">${loot.text}</div>
+    ${evoAfter.d>evoBefore.d?`<div style="font-size:32px;margin:10px 0">✨ 进化！${evoBefore.n} → ${evoAfter.n} ✨</div>`:''}
+    <button class="btn btn-primary" style="margin-top:14px" onclick="closeModal();render()">收下</button>`;
+  confetti();
+}
+function openChest(rare,s){
+  const r=Math.random();
+  const pool=rare?
+    [{w:.2,t:'🔥 小火星 20-50',c:35},{w:.2,t:'🔥 小火星 5-20',c:12},{w:.2,t:'🎫 火种券 ×1',c:1},{w:.1,t:'🧩 稀有皮肤碎片',c:1},{w:.15,t:'🧩 皮肤碎片',c:1},{w:.1,t:'🎁 随机装饰',c:0},{w:.05,t:'⚡ XP 加成',c:15}]:
+    [{w:.4,t:'🔥 小火星 5-20',c:12},{w:.08,t:'🔥 小火星 20-50',c:30},{w:.15,t:'🎫 火种券 ×1',c:1},{w:.12,t:'🧩 皮肤碎片',c:1},{w:.02,t:'🧩 稀有皮肤碎片',c:1},{w:.15,t:'🎁 随机装饰',c:0},{w:.08,t:'⚡ XP 加成',c:10}];
+  let acc=0,sel=pool[0];const roll=Math.random();
+  for(const p of pool){acc+=p.w;if(roll<=acc){sel=p;break}}
+  const label=sel.t;
+  if(label.includes('小火星'))s.coins+=sel.c;
+  else if(label.includes('火种券'))s.fireSeeds=Math.min(3,s.fireSeeds+1);
+  else if(label.includes('稀有皮肤碎片'))s.inventory.rareFrags++;
+  else if(label.includes('皮肤碎片'))s.inventory.frags++;
+  else if(label.includes('随机装饰')){const owned=s.inventory.skins;const av=SKINS.filter(k=>!owned.includes(k.id));if(av.length){s.inventory.skins.push(av[0].id)}}
+  else if(label.includes('XP'))s.xp+=sel.c;
+  save(s);
+  return {text:`${label}${label.includes('小火星')?' +'+sel.c+'🔥':''}`};
+}
+/* ============ 问答（保留认证修正版） ============ */
+function askQA(){
+  const q=(document.getElementById('qaInput')||{}).value||'';
+  const ans=document.getElementById('qaAns');
+  if(!q.trim()){showToast('输入问题');return}
+  ans.innerHTML=answerQuery(q,load());
+}
+function answerQuery(q,s){
+  if(q.includes('胸')||q.includes('胸大肌')){
+    const acts=ACTIONS.filter(a=>a.muscles.includes('胸大肌')&&a.level<=s.level);
+    return `<b>胸大肌训练方案（${s.level===1?'初级':s.level===2?'进阶':'终极'}版）</b><br>${acts.slice(0,3).map(a=>`<b>${a.emoji} ${a.name}</b>：${a.cues}（${a.sets_reps}）<br>🔥 ${a.focus}<br>⚠️ ${a.wrong_feel}<br>`).join('<br>')}<br><b>孤立要点</b>：肩胛后收下沉锁胸、离心3秒向心1秒、顶峰收缩1-2秒。`;
+  }
+  if(q.includes('深蹲')||q.includes('腿')){
+    if(q.includes('疼')||q.includes('伤')||q.includes('膝')){
+      return `<b>膝盖不适的替代方案</b><br>🔄 杠铃深蹲→箱式深蹲/腿举（控制膝屈）<br>🔄 弓步→后撤步弓步/臀桥（减少膝剪切）<br>🔄 跳跃类→踏步/器械爬坡（低冲击）<br><br><b>原则</b>：膝内扣/膝前移是常见代偿，先练坐姿起立和臀桥强化臀腿控制。`;
+    }
+    const acts=ACTIONS.filter(a=>(a.name.includes('深蹲')||a.name.includes('弓步')||a.name.includes('臀桥'))&&a.level<=s.level);
+    return `<b>腿部训练（${s.level===1?'初级':s.level===2?'进阶':'终极'}版）</b><br>${acts.slice(0,3).map(a=>`<b>${a.emoji} ${a.name}</b>：${a.cues}（${a.sets_reps}）<br>⚠️ ${a.wrong_feel}<br>`).join('<br>')}`;
+  }
+  if(q.includes('减脂')||q.includes('减肥')){
+    return `<b>减脂核心原则</b><br>1️⃣ 每日约500 kcal能量缺口≈每周减0.5kg（安全可持续）<br>2️⃣ 蛋白：一般减脂人群 1.6–2.4 g/kg/天；瘦型抗阻训练运动员可参考 2.3–3.1 g/kg 去脂体重/天（勿按总重过量计算）<br>3️⃣ 有氧60%+力量40%组合，每周5-6次<br>4️⃣ 全食物优先，控糖（男≤36g/女≤25g/天）、控盐（<5g/天）<br><br><b>推荐开始</b>：${ACTIONS.filter(a=>a.level<=s.level&&a.category.includes('有氧')).slice(0,1).map(a=>a.name).join('')||'登山者'} + 徒手深蹲`;
+  }
+  if(q.includes('吃')||q.includes('蛋白')||q.includes('营养')){
+    return `<b>营养基础</b><br>🍗 蛋白：1.4-2.0g/kg/天，每餐 0.25–0.4g/kg（约20-40g），每3-4小时一次<br>🥗 每餐含700-3000mg亮氨酸启动增肌（乳清/动物蛋白约8-10%；素食者需更高总量补足）<br>💧 饮水：男3.7L/女2.7L/天（训练日更多）<br>${s.profile&&s.profile.diet!=='普通'?`<br>🔁 你的饮食（${s.profile.diet}）：素食补豆类/藜麦/豌豆蛋白，蛋奶素补乳清/酸奶（纯素注意B12/DHA/维D），清真走清真认证白名单（补剂胶囊注意明胶来源）`:'<br>普通：碳水45%/蛋白30%/脂肪25%'}<br><br><span class="small">⚠️ 仅供科普，不构成医疗建议；孕期/慢病/服药者请咨询医生或注册营养师</span>`;
+  }
+  if(q.includes('肩')||q.includes('腰')||q.includes('腕')||q.includes('受限')||q.includes('受伤')){
+    const joint=q.includes('肩')?'肩':q.includes('腰')?'腰':q.includes('腕')?'腕':q.includes('膝')?'膝':'';
+    const map={肩:['杠铃卧推→哑铃卧推(中握)','杠铃过头推举→前平举/低角度上斜卧推','双杠臂屈伸→绳索下压/窄距俯卧撑'],腰:['传统硬拉→六角杠硬拉/臀推','俯身划船→坐姿绳索划船','仰卧起坐→死虫式/平板'],腕:['标准俯卧撑→拳面俯卧撑/器械推胸','杠铃弯举→锤式弯举','平板支撑→死虫式'],膝:['杠铃深蹲→箱式深蹲/腿举','弓步→后撤步弓步/臀桥','跳跃类→踏步/器械爬坡']};
+    return `<b>${joint}受限替代方案</b><br>${(map[joint]||[]).map(x=>`🔄 ${x}`).join('<br>')}<br><br><b>原则</b>：受限关节避免负重位，用替代动作保持训练`;
+  }
+  if(q.includes('有氧')||q.includes('跑步')||q.includes('心肺')){
+    return `<b>有氧训练（按等级）</b><br>${ACTIONS.filter(a=>a.category.includes('有氧')&&a.level<=s.level).map(a=>`<b>${a.emoji} ${a.name}</b>：${a.cues}（${a.sets_reps}）`).join('<br>')||'初级先从快走/登山者开始，进阶加间歇，终极上HIIT'}<br><br><b>心率</b>：中等强度=50-70%HRmax（能成句但不太轻松）`;
+  }
+  return `<b>试试问：</b><br>· 如何练胸大肌<br>· 深蹲膝盖疼怎么办<br>· 减脂怎么吃<br>· 肩部受限怎么练<br>· 有氧训练怎么做`;
+}
+/* ============ 其他 ============ */
+function setTier(t){const s=load();s.level=t;if(s.profile)s.profile.level=t;save(s);render();showToast(`已切换到 ${t===1?'初级':t===2?'进阶':'终极'}`)}
+function setPlan(id){const s=load();s.plan=id;s.planExpire=id==='free'?0:Date.now()+30*86400000;save(s);render();showToast(id==='free'?'已切免费版':`🎉 ${PLANS.find(p=>p.id===id).n} 已开通（模拟）`)}
+function confetti(){
+  const colors=['#FFC83D','#FF6B35','#FF4757','#2ED573','#4DABFF'];
+  for(let i=0;i<30;i++){const c=document.createElement('div');
+    c.style.cssText=`position:fixed;left:${Math.random()*100}vw;top:-10px;width:8px;height:12px;background:${colors[i%5]};z-index:100;border-radius:2px`;
+    document.body.appendChild(c);
+    const dur=2+Math.random()*2;c.animate([{transform:'translateY(0)'},{transform:'translateY(105vh) rotate(540deg)'}],{duration:dur*1000});
+    setTimeout(()=>c.remove(),dur*1000+200);
+  }
+}
+render();
+setTimeout(()=>{const s=load();if(s.guided&&!s.checkins[today()]&&findMiss(s)){showModal(`<div style="font-size:36px">😢</div><div class="milestone">小火苗快熄灭了</div><div class="small">用 1 张火种券重生（有 ${s.fireSeeds} 张）</div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" onclick="doRevive()">🔥 重生</button><button class="btn btn-ghost" onclick="closeModal()">算了</button></div>`)}},800);
+function doRevive(){
+  const s=load();const miss=findMiss(s);
+  if(!miss||s.fireSeeds<=0){closeModal();return}
+  s.fireSeeds--;s.checkins[miss]={source:'makeup',actionId:'makeup',completedAt:Date.now()};
+  if(!s.badges.includes('comeback'))s.badges.push('comeback');
+  save(s);closeModal();render();showToast('🦋 火苗重生了！连击恢复');
+}
+</script>
+</body>
+</html>
