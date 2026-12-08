@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>小火苗 · 养一只会进化的火苗 v2.1</title>
+<title>小火苗 · 养一只会进化的火苗 v2.2</title>
 <style>
 :root{--bg:#12141A;--card:#1B1E27;--orange:#FF6B35;--yellow:#FFD84D;--red:#FF4757;--green:#2ED573;--blue:#4DABFF;--gold:#FFC83D;--text:#E8EAF0;--muted:#8A8FA3}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -74,6 +74,33 @@ body{background:var(--bg);color:var(--text);font-family:'PingFang SC','Microsoft
 /* 完成贴纸标签 */
 .stamp{display:inline-block;background:linear-gradient(135deg,#FFC83D,#FF6B35);color:#fff;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:900;box-shadow:0 3px 8px rgba(0,0,0,.3);animation:stampIn .5s cubic-bezier(.34,1.56,.64,1)}
 @keyframes stampIn{0%{transform:scale(0) rotate(-20deg);opacity:0}60%{transform:scale(1.3) rotate(5deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+/* ===== v2.2 个性化方案 ===== */
+.plan-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.plan-cell{background:#242838;border:1px solid #333;border-radius:12px;padding:12px;position:relative;cursor:pointer}
+.plan-cell .cell-ic{font-size:22px}
+.plan-cell .cell-v{font-size:18px;font-weight:900;color:var(--gold);margin:4px 0}
+.plan-cell .cell-l{font-size:10px;color:var(--muted)}
+.plan-cell .lock-badge{position:absolute;top:8px;right:8px;background:rgba(255,71,87,.25);border:1px solid var(--red);color:var(--red);border-radius:6px;font-size:9px;font-weight:800;padding:2px 6px}
+.plan-cell.locked{opacity:.55}
+.macro-bar{display:flex;height:8px;border-radius:6px;overflow:hidden;margin-top:6px}
+.macro-bar span{display:block;height:100%}
+.macro-row{display:flex;justify-content:space-between;font-size:11px;margin-top:6px}
+.wk-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wk-cell{border-radius:8px;background:#242838;padding:6px 2px;text-align:center;font-size:10px;cursor:pointer;border:1px solid #333}
+.wk-cell.today{outline:2px solid var(--gold)}
+.wk-cell.rest{opacity:.4}
+.wk-cell.training{background:rgba(255,107,53,.15);border-color:var(--orange)}
+.wk-cell .wk-d{font-size:9px;color:var(--muted)}
+.meal-block{margin-bottom:10px}
+.meal-block h4{font-size:13px;color:var(--gold);margin-bottom:6px}
+.meal-item{background:#242838;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:6px;line-height:1.5}
+.meal-item .swap{color:var(--blue);font-size:11px;cursor:pointer}
+.meal-item .mm{color:var(--muted);font-size:11px}
+.warn-box{background:rgba(255,71,87,.12);border-left:3px solid var(--red);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14px;line-height:1.6;margin-top:8px}
+.foot-note{font-size:10px;color:var(--muted);line-height:1.5;margin-top:8px;padding-top:8px;border-top:1px dashed #333}
+.cycle-tag{display:inline-block;background:rgba(77,171,255,.15);border:1px solid var(--blue);color:var(--blue);border-radius:6px;font-size:10px;font-weight:800;padding:2px 8px;margin-left:6px}
+.opt{flex:1;min-width:90px;padding:12px;border-radius:10px;border:1px solid #333;background:#242838;color:var(--text);cursor:pointer;font-size:14px;text-align:center}
+.opt.sel{border-color:var(--orange);background:rgba(255,107,53,.15);color:var(--orange);font-weight:700}
 .ex-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:#242838;margin-bottom:8px;transition:background .3s}
 .ex-item.done{background:linear-gradient(135deg,rgba(255,200,61,.18),rgba(255,107,53,.18));border:1px solid var(--gold)}
 /* 盖章大动画 */
@@ -176,6 +203,7 @@ function load(){
   s.inventory=s.inventory||{skins:[],frags:0,rareFrags:0};
   s.weekly=s.weekly||{week:"",count:0,claimed:false};
   s.challenge=s.challenge||{date:"",id:null,done:false};
+  s.planCache=s.planCache||null;   // v2.2 个性化方案缓存
   s.guided=!!s.guided;s.level=s.profile?s.profile.level:1;
   return s;
 }
@@ -251,6 +279,207 @@ function dailyChallenge(s){
   return CHALLENGES.find(c=>c.id===s.challenge.id)||CHALLENGES[0];
 }
 function luckyNum(){return (new Date().getDate()%9)+1}
+/* ============ v2.2 个性化引擎（营养+训练+餐单+门控） ============ */
+/* 装备分类（动作名优先推断+人工修正，60动作全覆盖） */
+const EQUIP_MAP={"P01":"徒手","P02":"徒手","P03":"徒手","P04":"徒手","P05":"徒手","P06":"徒手","P07":"瑜伽垫","P08":"瑜伽垫","P09":"徒手","P10":"瑜伽垫","P11":"瑜伽垫","P12":"瑜伽垫","P13":"瑜伽垫","P14":"瑜伽垫","P15":"瑜伽垫","P16":"徒手","P17":"瑜伽垫","P18":"徒手","P19":"徒手","P20":"瑜伽垫","I01":"徒手","I02":"徒手","I03":"哑铃/弹力带","I04":"徒手","I05":"哑铃/弹力带","I06":"徒手","I07":"徒手","I08":"哑铃/弹力带","I09":"哑铃/弹力带","I10":"哑铃/弹力带","I11":"哑铃/弹力带","I12":"健身房","I13":"哑铃/弹力带","I14":"哑铃/弹力带","I15":"徒手","I16":"瑜伽垫","I17":"瑜伽垫","I18":"瑜伽垫","I19":"徒手","I20":"瑜伽垫","A01":"健身房","A02":"健身房","A03":"徒手","A04":"徒手","A05":"健身房","A06":"健身房","A07":"健身房","A08":"健身房","A09":"健身房","A10":"健身房","A11":"健身房","A12":"徒手","A13":"瑜伽垫","A14":"哑铃/弹力带","A15":"徒手","A16":"徒手","A17":"徒手","A18":"瑜伽垫","A19":"健身房","A20":"徒手"};
+const EQUIP_ORDER=["徒手","瑜伽垫","哑铃/弹力带","健身房"];
+function userEquipIdx(p){
+  const eq=p&&p.equip?String(p.equip).split('+'):["徒手"];
+  let hi=0;eq.forEach(e=>{const i=EQUIP_ORDER.indexOf(e);if(i>hi)hi=i});
+  return hi;
+}
+function canUse(p,id){return EQUIP_ORDER.indexOf(EQUIP_MAP[id]||"徒手")<=userEquipIdx(p)}
+/* 订阅门控：锁个性化精细度，不锁训练等级 */
+function entitlements(s){
+  if(s.profile&&s.profile.isAdult===false)return {training:'basic',nutrition:'none',meal:'none',swap:false,period:false};
+  const paid=isPaid(s);
+  if(s.plan==='ult'&&paid)return {training:'full',nutrition:'overview',meal:'full',swap:true,period:true};
+  if(s.plan==='pro'&&paid)return {training:'full',nutrition:'overview',meal:'none',swap:false,period:false};
+  return {training:'basic',nutrition:'none',meal:'none',swap:false,period:false};
+}
+/* 营养计算：Mifflin-St Jeor + 目标系数 + 安全下限（ACSM/ISSN 口径） */
+function calcNutrition(p){
+  if(!p)return null;
+  const isTeen=p.isAdult===false||p.ageBand==='13-17岁';
+  if(isTeen)return {teen:true,note:'青少年模式：均衡营养参考，不提供限制热量方案'};
+  const gender=p.gender==='女'?'F':(p.gender==='男'?'M':null);
+  let h=p.height||(gender==='F'?162:175);
+  let w=p.weight||Math.round(22*Math.pow(h/100,2));
+  const ageMap={'18-29岁':24,'30-49岁':40,'50岁以上':58};
+  const age=ageMap[p.ageBand]||30;
+  const bmi=w/Math.pow(h/100,2);
+  let goal=p.goal||'健康·体能';
+  let lockMsg=null;
+  if(goal==='减脂'&&bmi<18.5){goal='健康·体能';lockMsg='BMI 偏低，减脂已自动切换为健康维持（安全锁）'}
+  const bmr=gender==='F'?(10*w+6.25*h-5*age-161):(10*w+6.25*h-5*age+5);
+  const ACT={新手:1.2,初级:1.375,中级:1.55,高级:1.725};
+  const act=ACT[p.exp]||1.375;
+  const tdee=Math.round(bmr*act);
+  const COEF={减脂:0.85,'健康·体能':1.0,增肌:1.10,'舒缓·睡眠':1.0};
+  const floor=gender==='F'?1200:1500;
+  let cal=Math.round(tdee*(COEF[goal]||1.0));
+  cal=Math.max(cal,floor);
+  const PROT={减脂:2.0,'健康·体能':1.8,增肌:1.8,'舒缓·睡眠':1.6};
+  let prot=Math.round(w*(PROT[goal]||1.8));
+  prot=Math.round(Math.min(2.4*w,Math.max(1.6*w,prot)));
+  const FATR={减脂:0.25,'健康·体能':0.30,增肌:0.25,'舒缓·睡眠':0.28};
+  let fat=Math.round(cal*(FATR[goal]||0.28)/9);
+  let carbs=Math.round((cal-prot*4-fat*9)/4);
+  if(carbs<130){
+    fat=Math.max(Math.round(cal*0.20/9),Math.round((cal-prot*4-130*4)/9));
+    carbs=Math.round((cal-prot*4-fat*9)/4);
+    if(carbs<130){carbs=130}
+  }
+  const perLow=Math.round(0.25*w),perHigh=Math.round(0.4*w);
+  const water=gender==='F'?2.7:3.7;
+  return {gender,h,w,age,bmi,goal,lockMsg,bmr,tdee,act,cal,prot,fat,carbs,perLow,perHigh,water,floor};
+}
+/* 餐单模板（L1 中餐模板×热量档 + L2 食材替换规则） */
+const MEAL_TEMPLATES={
+"1200":{早:[{n:"水煮蛋×1+全麦面包×1片+无糖豆浆250ml",p:15,c:35,f:6},{n:"燕麦粥40g+鸡蛋×1+小番茄",p:12,c:30,f:5}],午:[{n:"鸡胸肉100g+糙米饭80g+清炒西兰花200g",p:28,c:45,f:6},{n:"清蒸鱼120g+杂粮饭80g+凉拌时蔬",p:26,c:42,f:5}],晚:[{n:"豆腐200g+蔬菜汤+玉米半根",p:20,c:35,f:7},{n:"虾仁150g+藜麦60g+时蔬",p:25,c:30,f:6}],加:[{n:"无糖酸奶150ml+坚果10g",p:8,c:10,f:6}]},
+"1500":{早:[{n:"水煮蛋×2+全麦面包×2片+无糖豆浆250ml",p:20,c:45,f:8},{n:"燕麦粥50g+鸡蛋×1+香蕉",p:15,c:45,f:6}],午:[{n:"鸡胸肉150g+糙米饭120g+清炒西兰花200g+橄榄油5g",p:38,c:60,f:9},{n:"牛肉100g+杂粮饭120g+时蔬",p:32,c:55,f:8}],晚:[{n:"清蒸鱼150g+杂粮饭100g+凉拌时蔬",p:32,c:50,f:7},{n:"豆腐250g+蔬菜+红薯100g",p:24,c:45,f:8}],加:[{n:"无糖酸奶200ml+坚果15g",p:10,c:12,f:9}]},
+"1800":{早:[{n:"鸡蛋×2+全麦面包×2片+牛奶250ml+水果",p:26,c:55,f:10},{n:"燕麦粥60g+鸡蛋×2+无糖酸奶150ml",p:22,c:50,f:8}],午:[{n:"鸡胸肉180g+糙米饭150g+蔬菜300g+橄榄油8g",p:46,c:75,f:12},{n:"瘦牛肉130g+杂粮饭150g+时蔬",p:40,c:70,f:10}],晚:[{n:"三文鱼120g+藜麦100g+烤时蔬",p:32,c:55,f:12},{n:"鸡腿肉150g+杂粮饭120g+蔬菜",p:36,c:55,f:10}],加:[{n:"乳清蛋白1勺+香蕉",p:22,c:28,f:3},{n:"希腊酸奶200g+坚果15g",p:18,c:14,f:10}]},
+"2000":{早:[{n:"鸡蛋×3+全麦面包×2片+牛奶250ml+水果",p:32,c:65,f:13},{n:"燕麦粥70g+鸡蛋×2+无糖酸奶200ml+坚果",p:26,c:60,f:12}],午:[{n:"鸡胸肉200g+糙米饭180g+蔬菜300g+橄榄油10g",p:52,c:90,f:15},{n:"牛肉150g+杂粮饭180g+时蔬",p:45,c:85,f:13}],晚:[{n:"三文鱼150g+藜麦120g+烤时蔬+牛油果半颗",p:38,c:65,f:18},{n:"鸡腿肉180g+杂粮饭150g+蔬菜",p:42,c:65,f:12}],加:[{n:"乳清蛋白1勺+香蕉+花生酱10g",p:26,c:35,f:7},{n:"希腊酸奶250g+坚果20g+蜂蜜",p:20,c:25,f:13}]},
+"2200":{早:[{n:"鸡蛋×3+全麦面包×3片+牛奶300ml+水果",p:38,c:80,f:16},{n:"燕麦粥80g+鸡蛋×2+酸奶200ml+香蕉+坚果",p:30,c:75,f:15}],午:[{n:"鸡胸肉220g+糙米饭200g+蔬菜300g+橄榄油12g",p:56,c:100,f:17},{n:"牛肉170g+杂粮饭200g+时蔬",p:50,c:95,f:15}],晚:[{n:"三文鱼170g+藜麦140g+烤时蔬+牛油果",p:42,c:75,f:22},{n:"鸡腿肉200g+杂粮饭180g+蔬菜+蛋",p:48,c:75,f:15}],加:[{n:"乳清蛋白1.5勺+香蕉+花生酱15g",p:34,c:42,f:10},{n:"希腊酸奶250g+坚果25g+燕麦片",p:26,c:35,f:16}]}
+};
+const REPLACE={
+"乳制品":[["牛奶","无糖豆浆/燕麦奶/钙强化植物奶"],["酸奶","无糖豆浆/椰子酸奶/植物酸奶"],["乳清蛋白","豌豆蛋白/大米蛋白粉"]],
+"麸质":[["全麦面包","大米/玉米/藜麦/荞麦/无麸质燕麦"],["面条","米粉/红薯粉/荞麦面"],["燕麦","无麸质认证燕麦/藜麦"]],
+"坚果":[["坚果","南瓜籽/葵花籽/奇亚籽/亚麻籽"],["花生酱","芝麻酱/葵花籽酱"]],
+"海鲜":[["三文鱼","鸡胸肉/瘦牛肉/鸡蛋/豆腐"],["虾仁","鸡胸肉/鸡蛋/豆腐/禽肉"],["鱼","鸡胸肉/瘦牛肉/禽肉/豆制品"]],
+"鸡蛋":[["鸡蛋","豆腐/鹰嘴豆/扁豆/豌豆蛋白"],["蛋","豆腐/豆干/瘦肉"]],
+"大豆":[["豆腐","鸡胸肉/鱼/蛋/豌豆蛋白"],["豆浆","燕麦奶/米浆/椰奶"]],
+"忌猪肉":[["猪肉","鸡胸/瘦牛肉/鱼/豆腐"]],
+"忌牛肉":[["牛肉","鸡胸肉/去皮鸡腿/鱼/蛋/豆制品"]],
+"忌酒精":[["料酒","米醋/去酒精料酒/高汤"]]
+};
+function swapDish(dish,p){
+  const all=[...(p.allergies||[]),...(p.taboos||[])];
+  if(!all.length)return dish;
+  let out=dish;
+  all.forEach(key=>{(REPLACE[key]||[]).forEach(([from,to])=>{if(out.includes(from))out=out.split(from).join(to)})});
+  return out;
+}
+function applyDietRules(p){
+  const rules=[];
+  if(p.diet==='素食')rules.push('纯素：蛋白源=豆腐/天贝/豆类/藜麦/豌豆蛋白，注意B12/维D/铁，植物蛋白需补足量');
+  if(p.diet==='蛋奶素')rules.push('蛋奶素：蛋白源=蛋+奶+豆类，乳清可选');
+  if(p.diet==='清真')rules.push('清真：禁用猪肉/含酒精调料/非清真认证肉类，蛋白源=清真认证牛羊鸡鱼+蛋奶豆');
+  return rules;
+}
+function mealPlan(p,cal){
+  if(!p)return null;
+  if(p.isAdult===false||p.ageBand==='13-17岁')return {teen:true};
+  const n=calcNutrition(p);if(!n)return null;
+  const target=n.cal;
+  const tiers=[1200,1500,1800,2000,2200];
+  let tier=tiers[0];
+  tiers.forEach(t=>{if(Math.abs(target-t)<Math.abs(target-tier))tier=t});
+  const tpl=MEAL_TEMPLATES[tier]||MEAL_TEMPLATES["1800"];
+  const out={tier,target,meals:[]};
+  Object.keys(tpl).forEach(k=>{
+    const opts=tpl[k].map(d=>({kind:k==='早'?'早餐':k==='午'?'午餐':k==='晚'?'晚餐':'加餐',name:swapDish(d.n,p),p:d.p,c:d.c,f:d.f}));
+    out.meals.push({kind:k==='早'?'早餐':k==='午'?'午餐':k==='晚'?'晚餐':'加餐',opts});
+  });
+  out.notes=applyDietRules(p);
+  return out;
+}
+/* 周计划：时间桶→天数/分化 + 4周渐进周期(deload) + 目标参数 */
+function isoWeekNum(d){
+  const date=new Date(d.getTime());date.setHours(0,0,0,0);
+  date.setDate(date.getDate()+3-((date.getDay()+6)%7));
+  const week1=new Date(date.getFullYear(),0,4);
+  return 1+Math.round(((date-week1)/86400000-3+((week1.getDay()+6)%7))/7);
+}
+function weekInCycle(){return ((isoWeekNum(new Date())-1)%4)+1}
+function trainingParams(s){
+  const p=s.profile||{};const goal=p.goal||'健康·体能';
+  const lv=s.level||1;const week=weekInCycle();
+  const TARGET={
+    '减脂':{sets:[2,3],reps:[8,15],rest:75,rir:'1-3',superset:true},
+    '增肌':{sets:[3,5],reps:[8,12],restComp:120,restIso:75,rir:'0-2',superset:false},
+    '健康·体能':{sets:[2,3],reps:[8,15],rest:90,rir:'2-3',superset:false},
+    '舒缓·睡眠':{sets:[1,2],reps:[12,20],rest:120,rir:'低强度',superset:false}
+  };
+  const tp=TARGET[goal]||TARGET['健康·体能'];
+  let sets=tp.sets[0];
+  if(lv===2)sets=Math.min(tp.sets[0]+1,tp.sets[1]);
+  if(lv===3)sets=tp.sets[1];
+  if(week===2)sets=Math.min(sets+1,tp.sets[1]);
+  if(week===3)sets=Math.min(sets+1,tp.sets[1]);
+  const isDeload=week===4;
+  if(isDeload)sets=Math.max(1,Math.floor(sets/2));
+  const rest=goal==='增肌'?(tp.restComp+'s复合/'+tp.restIso+'s孤立'):tp.rest+'s';
+  return {tp,goal,sets,week,isDeload,rest};
+}
+function splitDaysOf(s){
+  const p=s.profile||{};const time=p.time||'1-3小时';
+  if(time==='≤1小时')return 2;
+  if(time==='1-3小时')return 3;
+  if(time==='3-5小时')return 4;
+  return 5;
+}
+function cardioRx(s){
+  const p=s.profile||{};const goal=p.goal||'健康·体能';
+  const time=p.time||'1-3小时';const lv=s.level||1;
+  const RX={
+    '减脂':{'≤1小时':'2天×10min','1-3小时':'3天×20min','3-5小时':'4天×30min','≥5小时':'5天×30-40min'},
+    '增肌':{'≤1小时':'1-2天×10min','1-3小时':'2天×15min','3-5小时':'3天×20min','≥5小时':'3天×20-30min'},
+    '健康·体能':{'≤1小时':'2天×10min','1-3小时':'3天×20min','3-5小时':'4天×30min','≥5小时':'5天×30min'},
+    '舒缓·睡眠':{'≤1小时':'2天×10min','1-3小时':'3天×15min','3-5小时':'4天×20min','≥5小时':'5天×20-30min'}
+  };
+  let rx=(RX[goal]||RX['健康·体能'])[time]||'3天×20min';
+  const hiit=goal==='减脂'&&lv>=2&&(time==='3-5小时'||time==='≥5小时')?' +1-2次HIIT(10-15min)':'';
+  return rx+hiit;
+}
+/* 个性化今日计划：原轮转逻辑 + 器械过滤 + 目标参数 */
+function todayPlan(s){
+  const p=s.profile||{};
+  const pool=ACTIONS.filter(a=>a.level<=s.level&&canUse(p,a.id));
+  const start=Date.UTC(2026,10,1);
+  const now=new Date();
+  const seed=Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-start)/86400000);
+  const goal=p.goal||'健康·体能';
+  const time=p.time||'1-3小时';
+  const maxActs={1:3,2:4,3:5}[s.level]||4;
+  const timeCap={'≤1小时':3,'1-3小时':4,'3-5小时':5,'≥5小时':5}[time]||4;
+  const actCount=Math.min(maxActs,timeCap);
+  if(s.level===1||goal==='舒缓·睡眠'){
+    const by={};
+    pool.forEach(a=>{(by[catOf(a)]=by[catOf(a)]||[]).push(a)});
+    const order=['胸','腿','核心','背','肩'];
+    const plan=[];
+    order.forEach((c,i)=>{const l=by[c]||[];if(l.length&&plan.length<actCount){const a=l[(seed+i*3)%l.length];if(!plan.some(x=>x.id===a.id))plan.push(a)}});
+    return plan.slice(0,actCount);
+  }
+  const splitDays = splitDaysOf(s)>=4 ? ['胸','背','腿','肩臂'] : ['胸','背','腿'];
+  const today = splitDays[seed % splitDays.length];
+  const mainCat = today==='肩臂' ? ['肩','臂'] : [today];
+  const mainActs = pool.filter(a=>mainCat.includes(catOf(a)));
+  /* 主肌群池为空（如徒手用户遇背日）→ 降级为混合日兜底，保证每天≥3动作 */
+  if(mainActs.length<2){
+    const by={};
+    pool.forEach(a=>{(by[catOf(a)]=by[catOf(a)]||[]).push(a)});
+    const order=['胸','腿','核心','背','肩','臂'];
+    const plan=[];
+    order.forEach((c,i)=>{const l=by[c]||[];if(l.length&&plan.length<actCount){const a=l[(seed+i*3)%l.length];if(!plan.some(x=>x.id===a.id))plan.push(a)}});
+    return plan.slice(0,actCount);
+  }
+  const mainCount = Math.min(actCount, mainCat==='肩臂'?2:actCount-1);
+  const plan=[];
+  for(let i=0;i<Math.max(2,mainCount);i++){
+    if(!mainActs.length)break;
+    const idx=(seed*7+i*5)%mainActs.length;
+    const a=mainActs[idx];
+    if(!plan.some(p=>p.id===a.id))plan.push(a);
+  }
+  const smallPool=pool.filter(a=>['臂','肩','核心'].includes(catOf(a))&&!plan.some(p=>p.id===a.id));
+  if(smallPool.length&&plan.length<actCount){
+    const idx=(seed*3)%smallPool.length;
+    plan.push(smallPool[idx]);
+  }
+  return plan.slice(0,actCount);
+}
 /* ============ 渲染 ============ */
 function render(){
   const s=load();const t=today();const checked=!!s.checkins[t];
@@ -282,16 +511,54 @@ function render(){
       html+=`<div class="banner gold">📅 本周目标：${s.weekly.count}/4 次打卡 · 达成送本周限定皮肤</div>`;
     }
     if(miss&&!checked)html+=`<div class="banner" style="color:var(--gold);border-color:var(--gold)">😢 昨天火苗快熄灭了，用火种券重生</div>`;
-    /* 今日训练计划卡片（分化训练） */
+    /* === v2.2 我的专属方案聚合卡 === */
+    const ent=entitlements(s);
+    const nut=calcNutrition(s.profile);
     const plan=todayPlan(s);
-    const mainCat=catOf(plan[0]);
-    const dayLabel = s.level===1?'基础混合日':(mainCat==='肩'||mainCat==='臂'?'肩臂日':`${mainCat}日`);
+    const tps=trainingParams(s);
+    const weekTag=weekInCycle();
+    const isTeen=s.profile&&s.profile.isAdult===false;
+    const mainCat0=catOf(plan[0]||ACTIONS[0]);
+    const dayLabel = s.level===1?'基础混合日':(mainCat0==='肩'||mainCat0==='臂'?'肩臂日':`${mainCat0}日`);
+    html+=`<div class="card">
+      <div class="sub" style="margin-bottom:4px">🔥 我的专属方案 <span class="cycle-tag">${isTeen?'青少年模式':('周期第'+weekTag+'周'+(tps.isDeload?' · 减量周':''))}</span></div>
+      <div class="plan-grid">
+        <div class="plan-cell ${ent.nutrition==='none'?'locked':''}" onclick="${ent.nutrition==='none'?'openSubscribe()':'openNutrition()'}">
+          ${ent.nutrition==='none'?'<div class="lock-badge">🔒 Pro</div>':''}
+          <div class="cell-ic">🔥</div>
+          <div class="cell-v">${ent.nutrition==='none'?'· · ·':nut?nut.cal+' kcal':'估算'}</div>
+          <div class="cell-l">今日热量</div>
+        </div>
+        <div class="plan-cell ${ent.nutrition==='none'?'locked':''}" onclick="${ent.nutrition==='none'?'openSubscribe()':'openNutrition()'}">
+          ${ent.nutrition==='none'?'<div class="lock-badge">🔒 Pro</div>':''}
+          <div class="cell-ic">🥩</div>
+          <div class="cell-v">${ent.nutrition==='none'?'· · ·':nut?`P${nut.prot}/C${nut.carbs}/F${nut.fat}`:'—'}</div>
+          <div class="cell-l">蛋白/碳水/脂肪 g</div>
+        </div>
+        <div class="plan-cell" onclick="openWeekView()">
+          <div class="cell-ic">💪</div>
+          <div class="cell-v">${dayLabel} · ${plan.length}动</div>
+          <div class="cell-l">${tps.sets}组×${tps.tp?tps.tp.reps.join('-')+'次':'8-12次'} · 有氧${cardioRx(s)}</div>
+        </div>
+        <div class="plan-cell ${ent.meal==='none'?'locked':''}" onclick="${ent.meal==='none'?'openSubscribe()':'openMealView()'}">
+          ${ent.meal==='none'?'<div class="lock-badge">🔒 Ult</div>':''}
+          <div class="cell-ic">🍱</div>
+          <div class="cell-v">${ent.meal==='none'?'· · ·':'今日餐单'}</div>
+          <div class="cell-l">${ent.meal==='none'?'Ultimate 解锁完整餐单':'早午晚+加餐'}</div>
+        </div>
+      </div>
+      <div class="foot-note">⚠️ 以上为一般人群营养参考，非医疗建议；未成年人、孕妇、慢病/服药者请咨询医生或注册营养师</div>
+    </div>`;
+    /* 今日训练计划卡片（分化训练） */
+    const plan2=todayPlan(s);
+    const mainCat=catOf(plan2[0]);
+    const dayLabel2 = s.level===1?'基础混合日':(mainCat==='肩'||mainCat==='臂'?'肩臂日':`${mainCat}日`);
     window._doneIds=window._doneIds||[];
     const doneIds = checked ? (s.checkins[t].actionIds||[]) : window._doneIds;
     html+=`<div class="card">
-      <div class="sub">${s.level===1?'今日基础训练':'今日分化训练'} · ${dayLabel} · ${plan.length} 个动作${s.level===1?'':' · 大肌群主练+小肌群加练'} · 完成1个即打卡</div>
+      <div class="sub">${s.level===1?'今日基础训练':'今日分化训练'} · ${dayLabel2} · ${plan2.length} 个动作${tps.isDeload?'<span class="cycle-tag">减量周</span>':''} · ${tps.sets}组${tps.tp?('×'+tps.tp.reps.join('-')+'次'):''} · 完成1个即打卡</div>
       <div style="margin:10px 0">
-        ${plan.map((a,i)=>{
+        ${plan2.map((a,i)=>{
           const isDone=doneIds.includes(a.id);
           return `<div class="ex-item ${isDone?'done':''}">
             <div style="font-size:28px">${a.emoji}</div>
@@ -306,9 +573,10 @@ function render(){
           </div>`;
         }).join('')}
       </div>
-      <div class="metaphor">💡 ${plan[0].metaphor}</div>
+      <div class="metaphor">💡 ${plan2[0].metaphor}</div>
+      ${tps.isDeload?`<div class="sub" style="margin-top:6px">🔄 本周为减量周（容量减半），帮助恢复防过训</div>`:''}
       ${checked?`<div class="sub" style="text-align:center;margin-top:12px">✅ 今天已完成 · 明天继续喂火苗</div>`:
-        `<button class="btn btn-primary" style="margin-top:14px" onclick="startCheckin()">开始训练 · ${plan.length} 个动作</button>`}
+        `<button class="btn btn-primary" style="margin-top:14px" onclick="startCheckin()">开始训练 · ${plan2.length} 个动作</button>`}
     </div>`;
     /* 图鉴入口 */
     html+=`<div class="card">
@@ -370,41 +638,116 @@ function heatmap(s){
 function guide(s){
   return `<div class="card guide-step">
     <div style="font-size:48px">🔥</div>
-    <h2>小火苗 v2.1</h2>
-    <p>养一只会进化的火苗：每天喂它几个动作<br>打卡越多，火苗越强 · 开宝箱 · 收集图鉴</p>
+    <h2>小火苗 v2.2</h2>
+    <p>养一只会进化的火苗：每天喂它几个动作<br>按你的身体数据生成专属营养 + 训练方案<br>打卡越多，火苗越强 · 开宝箱 · 收集图鉴</p>
     <input class="input" id="nick" placeholder="怎么称呼你？" value="小火苗">
     <button class="btn btn-primary" onclick="startSurvey()">开始</button>
   </div>`;
 }
 let surveyStep=0,survey={};
 function startSurvey(){surveyStep=0;survey={};showSurveyStep()}
+/* v2.2 问卷扩版：10题。type: single单选/multi多选/num数字/fields多字段 */
 const SURVEY=[
-{q:"你的首要目标？",k:"goal",opts:["减脂塑形","增肌","健康·体能","舒缓·睡眠"]},
-{q:"运动水平？",k:"exp",opts:["新手","初级","中级","高级"]},
-{q:"每周可运动时间？",k:"time",opts:["≤1小时","1-3小时","3-5小时","≥5小时"]},
-{q:"器械？",k:"equip",opts:["徒手","哑铃/弹力带","健身房","瑜伽垫"]},
-{q:"饮食？",k:"diet",opts:["普通","素食","蛋奶素","清真"]}
+{q:"你的首要目标？",k:"goal",type:"single",opts:["减脂","增肌","健康·体能","舒缓·睡眠"]},
+{q:"运动水平？",k:"exp",type:"single",opts:["新手","初级","中级","高级"]},
+{q:"每周可运动时间？",k:"time",type:"single",opts:["≤1小时","1-3小时","3-5小时","≥5小时"]},
+{q:"训练日偏好？（决定周计划排程）",k:"trainDays",type:"single",opts:["让小火苗排（推荐）","周末集中","工作日早晚","每天都能来"]},
+{q:"器械？",k:"equip",type:"multi",opts:["徒手","哑铃/弹力带","健身房","瑜伽垫"]},
+{q:"性别与年龄段（18岁以下有特殊流程）",k:"gender_age",type:"fields",fields:[
+  {k:"gender",opts:["男","女","不便透露"]},
+  {k:"ageBand",opts:["13-17岁","18-29岁","30-49岁","50岁以上"]}
+]},
+{q:"身高体重？（可跳过，填了更精准）",k:"body",type:"num",fields:[
+  {k:"height",unit:"身高 cm",min:120,max:220},
+  {k:"weight",unit:"体重 kg",min:30,max:200}
+]},
+{q:"饮食类型？",k:"diet",type:"single",opts:["普通","素食","蛋奶素","清真"]},
+{q:"过敏原与禁忌？（多选，可无）",k:"allerg",type:"multi",opts:["乳制品","麸质","坚果","海鲜","鸡蛋","大豆","忌猪肉","忌牛肉","忌酒精"]},
+{q:"平均睡眠时长？",k:"sleep",type:"single",opts:["<6小时","6-7小时","7-8小时","≥8小时"]}
 ];
 function showSurveyStep(){
   if(surveyStep>=SURVEY.length){saveSurvey();return}
   const item=SURVEY[surveyStep];
+  let inner='';
+  if(item.type==='single'){
+    inner=`<div class="opt-row">${item.opts.map(o=>`<div class="opt ${survey[item.k]===o?'sel':''}" onclick="pick('${item.k}','${o}')">${o}</div>`).join('')}</div>`;
+  }else if(item.type==='multi'){
+    const cur=survey[item.k]||[];
+    inner=`<div class="opt-row">${item.opts.map(o=>`<div class="opt ${cur.includes(o)?'sel':''}" onclick="pickMulti('${item.k}','${o}')">${o}</div>`).join('')}</div><div class="small" style="margin-top:6px">可多选 · 不选视为无</div>`;
+  }else if(item.type==='num'){
+    inner=item.fields.map(f=>`<div class="small" style="text-align:left;margin:4px 0">${f.unit}</div><input class="input" id="num_${f.k}" type="number" min="${f.min}" max="${f.max}" placeholder="可跳过" value="${survey[item.k]?survey[item.k][f.k]||'':''}" style="margin-bottom:6px">`).join('');
+  }else if(item.type==='fields'){
+    inner=item.fields.map(f=>{
+      const cur=survey[item.k]||{};
+      return `<div class="small" style="text-align:left;margin:6px 0">${f.k==='gender'?'性别':'年龄段'}</div><div class="opt-row">${f.opts.map(o=>`<div class="opt ${cur[f.k]===o?'sel':''}" onclick="pickField('${item.k}','${f.k}','${o}')">${o}</div>`).join('')}</div>`;
+    }).join('');
+  }
   showModal(`<div class="guide-step">
     <div class="sub">第 ${surveyStep+1}/${SURVEY.length} 题</div><h2>${item.q}</h2>
-    <div class="opt-row">${item.opts.map(o=>`<div class="opt ${survey[item.k]===o?'sel':''}" onclick="pick('${item.k}','${o}')">${o}</div>`).join('')}</div>
+    ${inner}
     <button class="btn btn-primary" style="margin-top:12px" onclick="nextSurvey()">下一步</button>
     <button class="btn btn-ghost" style="margin-top:8px" onclick="skipSurvey()">跳过</button>
   </div>`);
 }
 function pick(k,v){survey[k]=v;document.querySelectorAll('.opt').forEach(el=>el.classList.toggle('sel',survey[k]===el.textContent))}
-function nextSurvey(){if(!survey[SURVEY[surveyStep].k]){showToast('先选一个');return}surveyStep++;showSurveyStep()}
+function pickMulti(k,v){
+  survey[k]=survey[k]||[];
+  const i=survey[k].indexOf(v);
+  if(i>=0)survey[k].splice(i,1);else survey[k].push(v);
+  document.querySelectorAll('.opt').forEach(el=>el.classList.toggle('sel',(survey[k]||[]).includes(el.textContent)));
+}
+function pickField(k,fk,v){survey[k]=survey[k]||{};survey[k][fk]=v;renderFieldsSel(k,fk)}
+function renderFieldsSel(k,fk){
+  const cur=survey[k]||{};
+  document.querySelectorAll('#modalBox .opt-row').forEach(row=>{
+    const label=row.previousElementSibling?row.previousElementSibling.textContent.trim():'';
+    const key=label==='性别'?'gender':label==='年龄段'?'ageBand':null;
+    if(key===fk)row.querySelectorAll('.opt').forEach(el=>el.classList.toggle('sel',cur[fk]===el.textContent));
+  });
+}
+function nextSurvey(){
+  const item=SURVEY[surveyStep];
+  if(item.type==='single'&&!survey[item.k]){showToast('先选一个');return}
+  if(item.type==='fields'){
+    const cur=survey[item.k]||{};
+    if(!cur.gender||!cur.ageBand){showToast('性别和年龄段都要选');return}
+    if(cur.ageBand==='13-17岁'){showToast('⚠️ 18岁以下将启用青少年模式（不开放付费）');}
+  }
+  if(item.type==='num'){
+    const cur={};
+    let ok=true;
+    item.fields.forEach(f=>{
+      const el=document.getElementById('num_'+f.k);const v=el?parseFloat(el.value):NaN;
+      if(!isNaN(v)){
+        if(v<f.min||v>f.max){showToast(`${f.unit} 需在 ${f.min}-${f.max} 之间`);ok=false;return}
+        cur[f.k]=v;
+      }
+    });
+    if(!ok)return;
+    survey[item.k]=cur;
+  }
+  surveyStep++;showSurveyStep();
+}
 function skipSurvey(){surveyStep++;showSurveyStep()}
 function saveSurvey(){
   const s=load();const nick=document.getElementById('nick').value.trim()||'小火苗';
   const expLevel={新手:1,初级:1,中级:2,高级:3};
-  s.profile={nickname:nick,goal:survey.goal||'健康·体能',level:expLevel[survey.exp]||1,time:survey.time||'1-3小时',equip:survey.equip||'徒手',diet:survey.diet||'普通'};
-  s.level=s.profile.level;s.guided=true;save(s);
+  const ga=survey.gender_age||{};
+  const body=survey.body||{};
+  const allerg=survey.allerg||[];
+  const isTeen=ga.ageBand==='13-17岁';
+  s.profile={
+    nickname:nick,goal:survey.goal||'健康·体能',level:expLevel[survey.exp]||1,
+    time:survey.time||'1-3小时',equip:(survey.equip||['徒手']).join('+'),diet:survey.diet||'普通',
+    gender:ga.gender||null,ageBand:ga.ageBand||null,isAdult:!isTeen,
+    height:body.height||null,weight:body.weight||null,
+    allergies:allerg.filter(a=>['乳制品','麸质','坚果','海鲜','鸡蛋','大豆'].includes(a)),
+    taboos:allerg.filter(a=>['忌猪肉','忌牛肉','忌酒精'].includes(a)),
+    sleep:survey.sleep||null,trainDays:survey.trainDays||null
+  };
+  s.level=s.profile.level;s.guided=true;s.planCache=null;save(s);
   closeModal();render();
-  showToast(`欢迎 ${nick}！小火苗等你去点亮它 🔥`);
+  showToast(isTeen?`欢迎 ${nick}！已启用青少年模式（监护人指导下训练）`:`欢迎 ${nick}！小火苗等你去点亮它 🔥`);
 }
 /* ============ 训练打卡 ============ */
 let wIndex=0,wTimer=null;
@@ -597,9 +940,88 @@ function answerQuery(q,s){
   }
   return `<b>试试问：</b><br>· 如何练胸大肌<br>· 深蹲膝盖疼怎么办<br>· 减脂怎么吃<br>· 肩部受限怎么练<br>· 有氧训练怎么做`;
 }
+/* ============ v2.2 详情弹窗 ============ */
+function openNutrition(){
+  const s=load();const ent=entitlements(s);
+  if(ent.nutrition==='none'){openSubscribe();return}
+  const nut=calcNutrition(s.profile);
+  if(!nut){showToast('先完善问卷资料');return}
+  if(nut.teen){showModal(`<div class="guide-step"><div style="font-size:40px">🧒</div><h2>青少年营养参考</h2><p>${nut.note}</p><button class="btn btn-primary" style="margin-top:14px" onclick="closeModal()">收下</button></div>`);return}
+  const p=s.profile;
+  const bmiTxt=nut.bmi.toFixed(1);
+  const macroW=nut.prot*4+nut.carbs*4+nut.fat*9;
+  const pPct=Math.round(nut.prot*4/macroW*100),cPct=Math.round(nut.carbs*4/macroW*100),fPct=100-pPct-cPct;
+  showModal(`<div style="text-align:left">
+    <div class="sub" style="margin-bottom:8px">🔥 今日营养目标（基于 Mifflin-St Jeor 估算）</div>
+    ${nut.lockMsg?`<div class="warn-box">⚠️ ${nut.lockMsg}</div>`:''}
+    <div class="milestone" style="font-size:26px">${nut.cal} kcal/天</div>
+    <div class="small">BMR ${nut.bmr} kcal × 活动系数 ${nut.act} = TDEE ${nut.tdee} kcal · 目标系数按「${nut.goal}」</div>
+    <div class="macro-bar"><span style="width:${pPct}%;background:var(--orange)"></span><span style="width:${cPct}%;background:var(--green)"></span><span style="width:${fPct}%;background:var(--blue)"></span></div>
+    <div class="macro-row"><span>🥩 蛋白 ${nut.prot}g</span><span>🍚 碳水 ${nut.carbs}g</span><span>🥑 脂肪 ${nut.fat}g</span></div>
+    <div class="focus-box" style="margin-top:12px">💧 补水 ${nut.water}L/天（训练日更多） · 每餐蛋白 ${nut.perLow}-${nut.perHigh}g（0.25-0.4g/kg）</div>
+    <div class="focus-box">⚖️ 你的 BMI ${bmiTxt}（${p.diet==='素食'?'纯素注意B12/维D/铁补充':p.diet==='蛋奶素'?'蛋奶素可蛋+奶+豆补蛋白':p.diet==='清真'?'清真走清真认证白名单':''}）</div>
+    <div class="foot-note">⚠️ 一般人群营养参考（蛋白 1.6-2.4g/kg 体重；瘦型抗阻运动员另有 2.3-3.1g/kg 去脂体重口径），非医疗建议；孕期、慢病、服药者请咨询医生或注册营养师</div>
+    <button class="btn btn-primary" style="margin-top:14px" onclick="closeModal()">收下</button>
+  </div>`);
+}
+function openMealView(){
+  const s=load();const ent=entitlements(s);
+  if(ent.meal==='none'){openSubscribe();return}
+  const mp=mealPlan(s.profile);
+  if(!mp){showToast('先完善问卷资料');return}
+  if(mp.teen){showModal(`<div class="guide-step"><div style="font-size:40px">🧒</div><h2>青少年营养参考</h2><p>${mp.note}</p><button class="btn btn-primary" style="margin-top:14px" onclick="closeModal()">收下</button></div>`);return}
+  let html=`<div style="text-align:left"><div class="sub" style="margin-bottom:8px">🍱 今日餐单（${mp.tier} kcal 档 · 目标 ${mp.target} kcal）</div>`;
+  mp.meals.forEach(m=>{
+    html+=`<div class="meal-block"><h4>${m.kind}</h4>${m.opts.map(o=>`<div class="meal-item">${o.name}<br><span class="mm">蛋白 ${o.p}g · 碳水 ${o.c}g · 脂肪 ${o.f}g</span></div>`).join('')}</div>`;
+  });
+  if(mp.notes&&mp.notes.length)html+=`<div class="warn-box">${mp.notes.map(n=>`🔁 ${n}`).join('<br>')}</div>`;
+  html+=`<div class="foot-note">⚠️ 本餐单为一般人群参考模板，非医疗建议；实际请以体感与体重趋势为准，过敏原请以食品配料表为准</div>
+    <button class="btn btn-primary" style="margin-top:14px" onclick="closeModal()">收下</button></div>`;
+  showModal(html);
+}
+function openWeekView(){
+  const s=load();
+  const tps=trainingParams(s);
+  const days=['周一','周二','周三','周四','周五','周六','周日'];
+  const todayIdx=(new Date().getDay()+6)%7;
+  const splitDays = splitDaysOf(s)>=4 ? ['胸','背','腿','肩臂'] : ['胸','背','腿'];
+  let cells=days.map((d,i)=>{
+    const isToday=i===todayIdx;
+    const label = s.level===1?'基础':splitDays[(i)%splitDays.length];
+    return `<div class="wk-cell ${isToday?'today':''} ${i>=splitDays.length?'rest':''} ${i<splitDays.length?'training':''}" onclick="${isToday?'closeModal();render()':''}">
+      <div class="wk-d">${d}</div>${i<splitDays.length?'💪 '+label:'😴 休息'}
+    </div>`;
+  }).join('');
+  const p=s.profile||{};
+  showModal(`<div style="text-align:left">
+    <div class="sub" style="margin-bottom:8px">📅 本周训练计划（${splitDays.length}天分化 · 周期第${tps.week}周${tps.isDeload?' · 减量周':''}）</div>
+    <div class="wk-grid">${cells}</div>
+    <div class="focus-box" style="margin-top:12px">🏃 有氧处方：${cardioRx(s)} · ${tps.sets}组 × ${tps.tp?tps.tp.reps.join('-')+'次':'8-12次'} · 组间休息${tps.rest}</div>
+    <div class="focus-box">🔥 热身 5-10min 动态热身 → 主练 → 冷身静态拉伸（ACSM 推荐每周2-3次柔韧训练）</div>
+    <div class="foot-note">😴 睡眠 7-9 小时/晚 · 同一肌群间隔≥48h 再训练</div>
+    <button class="btn btn-primary" style="margin-top:14px" onclick="closeModal()">收下</button>
+  </div>`);
+}
+function openSubscribe(){
+  const s=load();
+  if(s.profile&&s.profile.isAdult===false){showModal(`<div class="guide-step"><div style="font-size:40px">🧒</div><h2>青少年模式</h2><p>18岁以下不开放付费功能，请在监护人指导下健康训练</p><button class="btn btn-primary" style="margin-top:14px" onclick="closeModal()">收下</button></div>`);return}
+  showModal(`<div class="guide-step">
+    <div style="font-size:40px">💎</div><h2>解锁专属方案</h2>
+    <p>Pro 解锁完整训练个性化 + 基础营养（热量+宏量）<br>Ultimate 解锁完整餐单 + 食材替换 + 渐进超负荷周期</p>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <div class="plan-btn" onclick="setPlan('pro')">Pro<br><span class="small">¥9/首月</span></div>
+      <div class="plan-btn" onclick="setPlan('ult')">Ultimate<br><span class="small">¥25/月</span></div>
+    </div>
+    <button class="btn btn-ghost" style="margin-top:8px" onclick="closeModal()">暂不开通</button>
+  </div>`);
+}
 /* ============ 其他 ============ */
 function setTier(t){const s=load();s.level=t;if(s.profile)s.profile.level=t;save(s);render();showToast(`已切换到 ${t===1?'初级':t===2?'进阶':'终极'}`)}
-function setPlan(id){const s=load();s.plan=id;s.planExpire=id==='free'?0:Date.now()+30*86400000;save(s);render();showToast(id==='free'?'已切免费版':`🎉 ${PLANS.find(p=>p.id===id).n} 已开通（模拟）`)}
+function setPlan(id){
+  const s=load();
+  if(s.profile&&s.profile.isAdult===false){showToast('青少年模式不开放付费');return}
+  s.plan=id;s.planExpire=id==='free'?0:Date.now()+30*86400000;save(s);render();showToast(id==='free'?'已切免费版':`🎉 ${PLANS.find(p=>p.id===id).n} 已开通（模拟）`)
+}
 function confetti(){
   const colors=['#FFC83D','#FF6B35','#FF4757','#2ED573','#4DABFF'];
   for(let i=0;i<30;i++){const c=document.createElement('div');
