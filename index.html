@@ -133,6 +133,15 @@ body{background:var(--bg);color:var(--text);font-family:'PingFang SC','Microsoft
 .step-key{color:var(--gold);font-weight:800}
 .demo-arrows{font-size:20px;animation:arrowBounce 1.2s ease-in-out infinite;margin-top:6px}
 @keyframes arrowBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* 今日饮水 */
+.water-goal{font-size:15px;font-weight:800}
+.water-bar{height:12px;border-radius:6px;background:rgba(255,255,255,0.08);overflow:hidden;margin:10px 0}
+.water-bar-fill{height:100%;width:0;background:var(--orange);border-radius:6px;transition:width .2s ease}
+.water-bar-fill.full{background:linear-gradient(90deg,var(--gold),#FFD84D)}
+.water-bar.full{box-shadow:0 0 14px rgba(255,200,61,.55)}
+.water-info{font-size:13px;color:var(--muted);margin-bottom:10px}
+.water-info.full{color:var(--gold);font-weight:800}
+.water-btn{min-height:44px}
 </style>
 </head>
 <body>
@@ -204,6 +213,8 @@ function load(){
   s.weekly=s.weekly||{week:"",count:0,claimed:false};
   s.challenge=s.challenge||{date:"",id:null,done:false};
   s.planCache=s.planCache||null;   // v2.2 个性化方案缓存
+  s.water=s.water||{date:'',count:0,done:false};
+  if(s.water.date!==today())s.water={date:today(),count:0,done:false};
   s.guided=!!s.guided;s.level=s.profile?s.profile.level:1;
   return s;
 }
@@ -333,6 +344,13 @@ function calcNutrition(p){
   const perLow=Math.round(0.25*w),perHigh=Math.round(0.4*w);
   const water=gender==='F'?2.7:3.7;
   return {gender,h,w,age,bmi,goal,lockMsg,bmr,tdee,act,cal,prot,fat,carbs,perLow,perHigh,water,floor};
+}
+/* 今日饮水目标：1次=250ml，杯量=ceil(L*1000/250)；无档案默认 3.7L/15杯 */
+function waterGoal(s){
+  const nut=calcNutrition(s.profile);
+  const water=(nut&&nut.water)||3.7;
+  const cups=Math.ceil(water*1000/250);
+  return {water,cups};
 }
 /* 餐单模板（L1 中餐模板×热量档 + L2 食材替换规则） */
 const MEAL_TEMPLATES={
@@ -525,6 +543,21 @@ function render(){
       html+=`<div class="banner gold">📅 本周目标：${s.weekly.count}/4 次打卡 · 达成送本周限定皮肤</div>`;
     }
     if(miss&&!checked)html+=`<div class="banner" style="color:var(--gold);border-color:var(--gold)">😢 昨天火苗快熄灭了，用火种券重生</div>`;
+    /* 💧 今日饮水卡片 */
+    const wg=waterGoal(s);
+    const wcount=Math.min(s.water.count,wg.cups);
+    const wpct=Math.round(Math.min(wcount/wg.cups,1)*100);
+    const wfull=wcount>=wg.cups;
+    html+=`<div class="card water-card">
+      <div class="sub" style="margin-bottom:6px">💧 今日饮水</div>
+      <div class="water-goal">今日目标 ${wg.water.toFixed(1)} L / ${wg.cups} 杯</div>
+      <div class="water-bar${wfull?' full':''}" id="waterBar" role="progressbar" aria-valuemin="0" aria-valuemax="${wg.cups}" aria-valuenow="${wcount}" aria-valuetext="已喝 ${wcount}/${wg.cups} 杯 · ${wpct}%">
+        <div class="water-bar-fill${wfull?' full':''}" id="waterFill" style="width:${wpct}%"></div>
+      </div>
+      <div class="water-info${wfull?' full':''}" id="waterInfo">已喝 ${wcount}/${wg.cups} 杯 · ${wpct}%</div>
+      <button class="btn btn-primary water-btn" aria-label="加一杯水，250毫升" onclick="addWater()">+1 喝水</button>
+      ${s.profile?'':'<div class="sub" style="margin-top:6px">设置档案后可个性化目标</div>'}
+    </div>`;
     /* === v2.2 我的专属方案聚合卡 === */
     const ent=entitlements(s);
     const nut=calcNutrition(s.profile);
@@ -1035,6 +1068,24 @@ function setPlan(id){
   const s=load();
   if(s.profile&&s.profile.isAdult===false){showToast('青少年模式不开放付费');return}
   s.plan=id;s.planExpire=id==='free'?0:Date.now()+30*86400000;save(s);render();showToast(id==='free'?'已切免费版':`🎉 ${PLANS.find(p=>p.id===id).n} 已开通（模拟）`)
+}
+function addWater(){
+  const s=load();
+  if(s.water.date!==today())s.water={date:today(),count:0,done:false};
+  const g=waterGoal(s);
+  const capped=Math.min(s.water.count+1,g.cups);
+  const full=capped>=g.cups;
+  const toastNow=full&&!s.water.done;
+  s.water.count=capped;s.water.done=s.water.done||full;
+  save(s);
+  const pct=Math.round(Math.min(capped/g.cups,1)*100);
+  const fill=document.getElementById('waterFill');
+  const bar=document.getElementById('waterBar');
+  const info=document.getElementById('waterInfo');
+  if(fill){fill.style.width=pct+'%';if(full)fill.classList.add('full')}
+  if(bar){bar.setAttribute('aria-valuenow',capped);bar.setAttribute('aria-valuetext','已喝 '+capped+'/'+g.cups+' 杯 · '+pct+'%');if(full)bar.classList.add('full')}
+  if(info){info.textContent='已喝 '+capped+'/'+g.cups+' 杯 · '+pct+'%';if(full)info.classList.add('full')}
+  if(toastNow)showToast('今日饮水量达标，身体更喜欢你了 🔥');
 }
 function confetti(){
   const colors=['#FFC83D','#FF6B35','#FF4757','#2ED573','#4DABFF'];
