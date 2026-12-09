@@ -200,6 +200,10 @@ const PLANS=[
 {id:"pro",n:"Pro",price:"¥9/首月",desc:"中级内容+基础定制+稀有皮肤"},
 {id:"ult",n:"Ultimate",price:"¥25/月",desc:"全内容+完整定制+传说皮肤"}
 ];
+/* 推广期：Pro 三个月免费（2026-12-08 起 90 天） */
+const PROMO_END=new Date('2027-03-08T23:59:59+08:00').getTime();
+function promoFree(){return Date.now()<PROMO_END}
+function proPrice(){return promoFree()?'限时免费':'¥9/首月'}
 /* ============ 状态 ============ */
 function load(){
   let s={};
@@ -208,6 +212,7 @@ function load(){
   s.longestStreak=s.longestStreak||0;s.currentStreak=s.currentStreak||0;
   s.coins=s.coins||0;s.fireSeeds=s.fireSeeds||2;s.totalRealDays=s.totalRealDays||0;
   s.profile=s.profile||null;s.plan=s.plan||"free";s.planExpire=s.planExpire||0;
+  if(promoFree()&&s.plan==='free'&&!(s.profile&&s.profile.isAdult===false)){s.plan='pro';s.planExpire=PROMO_END}
   s.actionHistory=s.actionHistory||{};
   s.inventory=s.inventory||{skins:[],frags:0,rareFrags:0};
   s.weekly=s.weekly||{week:"",count:0,claimed:false};
@@ -305,6 +310,7 @@ function entitlements(s){
   if(s.profile&&s.profile.isAdult===false)return {training:'basic',nutrition:'none',meal:'none',swap:false,period:false};
   const paid=isPaid(s);
   if(s.plan==='ult'&&paid)return {training:'full',nutrition:'overview',meal:'full',swap:true,period:true};
+  if(promoFree()&&s.plan!=='ult')return {training:'full',nutrition:'overview',meal:'none',swap:false,period:false};
   if(s.plan==='pro'&&paid)return {training:'full',nutrition:'overview',meal:'none',swap:false,period:false};
   return {training:'basic',nutrition:'none',meal:'none',swap:false,period:false};
 }
@@ -649,9 +655,9 @@ function render(){
     </div>`;
     /* 订阅 */
     html+=`<div class="card subscribe-card">
-      <div class="sub" style="margin-bottom:8px">💎 会员（解锁全内容+传说皮肤）</div>
+      <div class="sub" style="margin-bottom:8px">${promoFree()?'💎 会员（推广期 Pro 免费）':'💎 会员（解锁全内容+传说皮肤）'}</div>
       <div style="display:flex;gap:8px">
-        ${PLANS.map(p=>`<div class="plan-btn ${s.plan===p.id?'active':''}" onclick="setPlan('${p.id}')">${p.n}<br><span class="small">${p.price}</span></div>`).join('')}
+        ${PLANS.map(p=>`<div class="plan-btn ${s.plan===p.id?'active':''}" onclick="setPlan('${p.id}')">${p.n}<br><span class="small">${p.id==='pro'?proPrice():p.price}</span></div>`).join('')}
       </div>
     </div>`;
     /* 日历+徽章 */
@@ -1054,9 +1060,9 @@ function openSubscribe(){
   if(s.profile&&s.profile.isAdult===false){showModal(`<div class="guide-step"><div style="font-size:40px">🧒</div><h2>青少年模式</h2><p>18岁以下不开放付费功能，请在监护人指导下健康训练</p><button class="btn btn-primary" style="margin-top:14px" onclick="closeModal()">收下</button></div>`);return}
   showModal(`<div class="guide-step">
     <div style="font-size:40px">💎</div><h2>解锁专属方案</h2>
-    <p>Pro 解锁完整训练个性化 + 基础营养（热量+宏量）<br>Ultimate 解锁完整餐单 + 食材替换 + 渐进超负荷周期</p>
+    <p>${promoFree()?'🎉 推广期 Pro 三个月免费！':'Pro 解锁完整训练个性化 + 基础营养（热量+宏量）'}<br>Ultimate 解锁完整餐单 + 食材替换 + 渐进超负荷周期</p>
     <div style="display:flex;gap:8px;margin-top:12px">
-      <div class="plan-btn" onclick="setPlan('pro')">Pro<br><span class="small">¥9/首月</span></div>
+      <div class="plan-btn" onclick="setPlan('pro')">Pro<br><span class="small">${proPrice()}</span></div>
       <div class="plan-btn" onclick="setPlan('ult')">Ultimate<br><span class="small">¥25/月</span></div>
     </div>
     <button class="btn btn-ghost" style="margin-top:8px" onclick="closeModal()">暂不开通</button>
@@ -1067,7 +1073,7 @@ function setTier(t){const s=load();s.level=t;if(s.profile)s.profile.level=t;save
 function setPlan(id){
   const s=load();
   if(s.profile&&s.profile.isAdult===false){showToast('青少年模式不开放付费');return}
-  s.plan=id;s.planExpire=id==='free'?0:Date.now()+30*86400000;save(s);render();showToast(id==='free'?'已切免费版':`🎉 ${PLANS.find(p=>p.id===id).n} 已开通（模拟）`)
+  s.plan=id;s.planExpire=id==='free'?0:(id==='pro'&&promoFree()?PROMO_END:Date.now()+30*86400000);save(s);render();showToast(id==='free'?'已切免费版':promoFree()&&id==='pro'?'🎉 Pro 已免费开通（推广期）':`🎉 ${PLANS.find(p=>p.id===id).n} 已开通（模拟）`)
 }
 function addWater(){
   const s=load();
